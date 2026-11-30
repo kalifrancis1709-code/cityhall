@@ -3,11 +3,11 @@ import { IsEmail, IsOptional, IsString, MinLength } from 'class-validator';
 export class RegisterDto {
   @IsString()
   @IsOptional()
-  firstName?: string;
+  firstName!: string;
 
   @IsString()
   @IsOptional()
-  lastName?: string;
+  lastName!: string;
 
   @IsEmail()
   email!: string;

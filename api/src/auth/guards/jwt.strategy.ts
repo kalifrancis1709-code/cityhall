@@ -16,6 +16,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   async validate(payload: JwtPayload) {
     return {
       id: payload.sub,
+      sessionId: payload.sid,
       email: payload.email,
       role: payload.role,
     };
