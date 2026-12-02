@@ -232,7 +232,8 @@ export default function Contribuables() {
     <section className="flex-1 px-4 py-5 sm:px-6 lg:px-8">
       <div className="mb-5 flex items-center justify-between gap-3">
         <h2 className="text-2xl font-bold sm:text-[28px]">Contribuables</h2>
-        <Link to="/contribuables/recenser"
+        <Link
+          to="/contribuables/nouveau"
           className={`min-h-12 shrink-0 rounded-lg bg-[#0f6b52] px-5 py-2.5 text-base font-bold text-[#131a16] transition-colors hover:bg-[#0b5540] ${focusRing}`}
         >
           + Recenser

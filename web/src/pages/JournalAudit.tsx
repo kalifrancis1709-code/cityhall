@@ -1,6 +1,6 @@
 export default function JournalAudit() {
   return (
-    <div className="bg-page h-screen w-full text-secondary lg:flex lg:flex-1">
+    <div className="bg-surface h-screen w-full text-secondary lg:flex lg:flex-1">
       {/* colonne droite */}
       <div className="flex flex-col mt-2 mx-4 md:w-[70%] lg:border-r lg:border-border">
         {/* Première ligne */}

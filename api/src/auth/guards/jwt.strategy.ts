@@ -6,16 +6,17 @@ import { JwtPayload } from '../interfaces/jwt-payload.interface';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor() {
+  constructor(private configService: ConfigService) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: ConfigService.getOrThrow<string>(JWT_SECRET),
+      secretOrKey: configService.getOrThrow<string>('JWT_SECRET'),
     });
   }
   async validate(payload: JwtPayload) {
     return {
       id: payload.sub,
+      sessionId: payload.sid,
       email: payload.email,
       role: payload.role,
     };
