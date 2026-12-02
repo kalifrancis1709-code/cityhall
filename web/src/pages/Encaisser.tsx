@@ -1,5 +1,4 @@
 
-
 export default function Encaisser() {
   return (
     <div>
