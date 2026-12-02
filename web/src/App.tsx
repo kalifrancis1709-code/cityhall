@@ -15,7 +15,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="verification" element={<Verification />} />
-      <Route path="/contribuables/nouveau" element={<NouveauContribuable />} />
+      <Route path="/contribuables/recenser" element={<NouveauContribuable />} />
       <Route path="/" element={<Dashboard />}>
         <Route path="/tableau-de-bord" element={<TableauDeBord />} />
         <Route path="/contribuables" element={<Contribuables />} />
