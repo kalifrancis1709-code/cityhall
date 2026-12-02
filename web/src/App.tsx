@@ -11,17 +11,17 @@ import ContribuableFiches from "./pages/ContribuableFiches";
 import Contribuables from "./pages/Contribuables";
 import NouveauContribuable from "./pages/NouveauContribuable";
 import Login from "./pages/Login";
-import Signup from "./pages/signup";
+import Utilisateurs from "./pages/Utilisateurs";
 
 export default function App() {
   return (
     <Routes>
       <Route path="verification" element={<Verification />} />
       <Route path="/contribuables/nouveau" element={<NouveauContribuable />} />
-      <Route path="/signup" element={<Signup />} />
       <Route path="/login" element={<Login />} />
       <Route path="/" element={<Dashboard />}>
         <Route path="/tableau-de-bord" element={<TableauDeBord />} />
+        <Route path="/utilisateur" element={<Utilisateurs />} />
         <Route path="/contribuables" element={<Contribuables />} />
         <Route path="/encaisser" element={<Encaisser />} />
         <Route path="/validations" element={<Validation />} />
