@@ -81,7 +81,7 @@ export default function Utilisateurs() {
       localStorage.setItem("token", data.access_token || data.token);
       localStorage.setItem("user", JSON.stringify(data.user));
 
-      navigate("/tableau-de-bord");
+      navigate("/");
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message);
