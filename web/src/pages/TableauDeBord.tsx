@@ -1,6 +1,6 @@
 export default function TableauDeBord() {
   return (
-    <div className="flex flex-col min-h-screen text-secondary bg-page">
+    <div className="flex flex-col min-h-screen text-secondary bg-surface">
       {/* En-tête */}
       <div className="flex justify-between mx-6 mt-4 ">
         <h1 className="font-bold text-ink text-[24px]">Octobre 2026</h1>
@@ -33,28 +33,28 @@ export default function TableauDeBord() {
 
       {/* Données */}
       <div className="grid grid-cols-[auto_auto_auto_auto] gap-4 my-4 mx-6">
-        <div className="flex flex-col border border-border rounded-lg">
+        <div className="flex flex-col bg-page border border-border rounded-lg">
           <span className="mx-4 mt-2 font-[350]">RECETTES</span>
           <span className="mx-4 my-2 text-ink text-[22px] font-bold">
             18 742 500
           </span>
           <span className="mx-4 mb-3 text-[14px]">FCFA encaissé</span>
         </div>
-        <div className="flex flex-col border border-border rounded-lg">
+        <div className="flex flex-col bg-page border border-border rounded-lg">
           <span className="mx-4 mt-2 font-[350]">RECOUVREMENT</span>
           <span className="mx-4 my-2 text-ink text-[22px] font-bold">
             71,2 %
           </span>
           <span className="mx-4 mb-3 text-[14px]">sur 26 310 000 dus</span>
         </div>
-        <div className="flex flex-col border border-border rounded-lg">
+        <div className="flex flex-col bg-page border border-border rounded-lg">
           <span className="mx-4 mt-2 font-[350]">CONTRIBUABLES</span>
           <span className="mx-4 my-2 text-ink text-[22px] font-bold">
             1 284
           </span>
           <span className="mx-4 mb-3 text-[14px]">actifs</span>
         </div>
-        <div className="flex flex-col border border-border rounded-lg">
+        <div className="flex flex-col bg-page border border-border rounded-lg">
           <span className="mx-4 mt-2 font-[350]">IMPAYES</span>
           <span className="mx-4 my-2 text-ink text-[22px] font-bold">
             7 567 500

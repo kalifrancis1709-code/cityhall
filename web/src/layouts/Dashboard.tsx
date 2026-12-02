@@ -1,5 +1,4 @@
 import { Link, Outlet } from "react-router";
-import { responsable } from "../interface/Responsable";
 import { useState } from "react";
 
 export default function Dashboard() {
@@ -39,6 +38,15 @@ export default function Dashboard() {
           >
             <li className="px-3 py-2 rounded-lg hover:bg-brand hover:text-surface hover:font-semibold">
               Tableau de bord
+            </li>
+          </Link>
+
+          <Link
+            to="/utilisateur"
+            className="rounded-lg focus:bg-brand focus:text-surface focus:font-semibold focus:outline-none"
+          >
+            <li className="px-3 py-2 rounded-lg hover:bg-brand hover:text-surface hover:font-semibold">
+              Utilisateurs
             </li>
           </Link>
 
@@ -111,8 +119,8 @@ export default function Dashboard() {
 
         {/* Responsable */}
         <div className="m-2 px-3 py-4 border-t border-border text-sm text-secondary">
-          <p>{responsable[0].type}</p>
-          <p>{responsable[0].name}</p>
+          <p>Superviseur</p>
+          <p>Esso Tchalla</p>
         </div>
       </aside>
 

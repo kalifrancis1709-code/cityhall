@@ -1,9 +1,11 @@
 # cityhall
 
-# Géneration direct de la clé par node
+## fpgbngkiofdgne
 
-node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+nbpoegfhizêqhrzi=
 
-# Hash des refresh token
+// mes commandes
 
-node -e "console.log(require('crypto').createHash('sha256').update('test').digest('hex'))"
+CREATE USER api_user WITH PASSWORD 'un_mot_de_passe_solide';
+CREATE DATABASE api_db OWNER api_user;
+\q

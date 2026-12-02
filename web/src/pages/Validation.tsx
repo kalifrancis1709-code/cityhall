@@ -1,7 +1,7 @@
 export default function Validation() {
   return (
     <>
-      <div className="flex min-h-screen bg-page text-secondary font-sans">
+      <div className="flex min-h-screen bg-surface text-secondary font-sans">
         {/* Colonne gauche */}
         <div className="w-100 border-r border-border">
           <h2 className="font-bold text-lg text-ink mx-5 mt-4 mb-2 ">
