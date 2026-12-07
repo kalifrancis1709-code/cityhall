@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import type { Utilisateur } from "../interface/Utilisateur";
+
+type Utilisateur = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: string;
+  zoneId?: number | null;
+};
 
 export default function Utilisateurs() {
   const [email, setEmail] = useState("");
@@ -13,8 +21,12 @@ export default function Utilisateurs() {
   const [utilisateurs, setUtilisateurs] = useState<Utilisateur[]>([]);
   const [recherche, setRecherche] = useState("");
   const [erreurListe, setErreurListe] = useState("");
-  const [panneauOuvert, setPanneauOuvert] = useState(true);
+  const [panneauOuvert, setPanneauOuvert] = useState(false);
   const [rechargement, setRechargement] = useState(0);
+
+  const [role, setRole] = useState("cityhall_user");
+  const [zoneId, setZoneId] = useState("");
+  const [editUser, setEditUser] = useState<number | null>(null);
 
   const navigate = useNavigate();
 
@@ -58,30 +70,53 @@ export default function Utilisateurs() {
     setError("");
     setLoading(true);
 
+    const token = localStorage.getItem("token");
+
+    const donnees: {
+      email: string;
+      firstName: string;
+      lastName: string;
+      role: string;
+      password?: string;
+      zoneId?: number;
+    } = {
+      email,
+      firstName: name,
+      lastName: prenom,
+      role,
+    };
+
+    if (zoneId.trim() !== "") {
+      donnees.zoneId = Number(zoneId);
+    }
+    if (!editUser) {
+      donnees.password = password;
+    }
+
     try {
-      const res = await fetch("http://localhost:3000/auth/register", {
-        method: "POST",
+      const url = editUser
+        ? `http://localhost:3000/users/${editUser}`
+        : "http://localhost:3000/users";
+
+      const res = await fetch(url, {
+        method: editUser ? "PATCH" : "POST",
         headers: {
           "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          email,
-          password,
-          firstName: name,
-          lastName: prenom,
-        }),
+        body: JSON.stringify(donnees),
       });
 
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.message || "Erreur lors de l'inscription");
+        throw new Error(
+          data.message || "Impossible d'enregistrer l'utilisateur",
+        );
       }
 
-      localStorage.setItem("token", data.access_token || data.token);
-      localStorage.setItem("user", JSON.stringify(data.user));
-
-      navigate("/");
+      annuler();
+      setRechargement((n) => n + 1);
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message);
@@ -98,8 +133,28 @@ export default function Utilisateurs() {
     setPrenom("");
     setEmail("");
     setPassword("");
+    setRole("cityhall_user");
+    setZoneId("");
+    setEditUser(null);
     setError("");
     setPanneauOuvert(false);
+  };
+
+  const ouvrirCreation = () => {
+    annuler();
+    setPanneauOuvert(true);
+  };
+
+  const ouvrirModification = (u: Utilisateur) => {
+    setName(u.firstName);
+    setPrenom(u.lastName);
+    setEmail(u.email);
+    setRole(u.role);
+    setZoneId(u.zoneId ? String(u.zoneId) : "");
+    setPassword("");
+    setEditUser(u.id);
+    setError("");
+    setPanneauOuvert(true);
   };
 
   const visibles = utilisateurs.filter((u) =>
@@ -115,7 +170,7 @@ export default function Utilisateurs() {
           <h1 className="text-2xl font-bold">Utilisateurs</h1>
           <button
             type="button"
-            onClick={() => setPanneauOuvert(true)}
+            onClick={ouvrirCreation}
             className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white"
           >
             + Nouvel utilisateur
@@ -136,30 +191,42 @@ export default function Utilisateurs() {
           </p>
         )}
 
-        <table className="w-full text-left text-sm">
-          <thead className="bg-menu text-xs font-bold text-gray-500">
-            <tr>
-              <th className="px-3 py-2">Nom</th>
-              <th className="px-3 py-2">Email</th>
-              <th className="px-3 py-2">Statut</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibles.map((u) => (
-              <tr key={u.id} className="border-b border-gray-200">
-                <td className="px-3 py-3 font-semibold">
-                  {u.firstName} {u.lastName}
-                </td>
-                <td className="px-3 py-3">{u.email}</td>
-                <td className="px-3 py-3">
-                  <span className="rounded-full bg-card px-2.5 py-1 text-xs font-bold text-brand">
-                    Actif
-                  </span>
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-menu text-xs font-bold text-gray-500">
+              <tr>
+                <th className="px-3 py-2">Nom</th>
+                <th className="px-3 py-2">Email</th>
+                <th className="px-3 py-2">Rôle</th>
+                <th className="px-3 py-2">Action</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {visibles.map((u) => (
+                <tr key={u.id} className="border-b border-gray-200">
+                  <td className="px-3 py-3 font-semibold">
+                    {u.firstName} {u.lastName}
+                  </td>
+                  <td className="px-3 py-3">{u.email}</td>
+                  <td className="px-3 py-3">
+                    <span className="rounded-full bg-card px-2.5 py-1 text-xs font-bold text-brand">
+                      {u.role === "admin" ? "Administrateur" : "Agent"}
+                    </span>
+                  </td>
+                  <td className="px-3 py-3">
+                    <button
+                      type="button"
+                      onClick={() => ouvrirModification(u)}
+                      className="text-blue-600"
+                    >
+                      Modifier
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
         <p className="mt-3 text-sm text-gray-500">
           {visibles.length} utilisateur{visibles.length > 1 ? "s" : ""}
@@ -168,7 +235,9 @@ export default function Utilisateurs() {
 
       {panneauOuvert && (
         <aside className="w-full border-t border-gray-200 p-5 lg:w-80 lg:border-l lg:border-t-0">
-          <h2 className="mb-4 text-lg font-bold">Nouvel utilisateur</h2>
+          <h2 className="mb-4 text-lg font-bold">
+            {editUser ? "Modifier l'utilisateur" : "Nouvel utilisateur"}
+          </h2>
 
           {error && (
             <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
@@ -231,20 +300,56 @@ export default function Utilisateurs() {
               />
             </div>
 
+            {!editUser && (
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor="password"
+                  className="text-sm font-semibold text-gray-700"
+                >
+                  Mot de passe *
+                </label>
+                <input
+                  type="password"
+                  id="password"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                />
+              </div>
+            )}
+
             <div className="flex flex-col gap-1">
               <label
-                htmlFor="password"
+                htmlFor="role"
                 className="text-sm font-semibold text-gray-700"
               >
-                Mot de passe *
+                Rôle
+              </label>
+              <select
+                id="role"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              >
+                <option value="cityhall_user">Agent</option>
+                <option value="admin">Administrateur</option>
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor="zoneId"
+                className="text-sm font-semibold text-gray-700"
+              >
+                Identifiant de la zone
               </label>
               <input
-                type="password"
-                id="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
+                type="number"
+                id="zoneId"
+                value={zoneId}
+                onChange={(e) => setZoneId(e.target.value)}
                 className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
               />
             </div>
@@ -255,7 +360,11 @@ export default function Utilisateurs() {
                 disabled={loading}
                 className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {loading ? "Création..." : "Créer"}
+                {loading
+                  ? "Enregistrement..."
+                  : editUser
+                    ? "Enregistrer"
+                    : "Créer"}
               </button>
               <button
                 type="button"
