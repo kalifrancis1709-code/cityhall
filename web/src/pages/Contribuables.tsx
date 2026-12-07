@@ -1,5 +1,4 @@
-import { Link, Links, useSearchParams } from "react-router";
-
+import { Link, useSearchParams } from "react-router";
 // v1.0
 type Status = "actif" | "inactif";
 
