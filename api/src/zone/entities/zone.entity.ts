@@ -13,8 +13,8 @@ import { Session } from '../../sessions/entities/session.entity';
 
 @Entity('zones')
 export class Zone {
-  @PrimaryGeneratedColumn()
-  id!: number;
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
 
   @Column({ length: 100 })
   name!: string;

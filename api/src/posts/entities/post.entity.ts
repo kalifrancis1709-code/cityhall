@@ -12,8 +12,8 @@ import { Zone } from '../../zone/entities/zone.entity';
 
 @Entity()
 export class Post {
-  @PrimaryGeneratedColumn()
-  id: number;
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
 
   @Column({ length: 100 })
   title: string;

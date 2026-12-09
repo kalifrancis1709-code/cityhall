@@ -24,7 +24,7 @@ export class ZoneService {
 
 //recuperer une zone par son id
 
-  async findOne(id: number) {
+  async findOne(id: string): Promise<Zone> {
     const zone = await this.zoneRepository.findOne({ where: { id } });
     if (!zone) {
       throw new Error(`Zone avec ID ${id} est introuvable.`);
@@ -33,14 +33,14 @@ export class ZoneService {
   }
 
   // modifier une zone
-  async update(id: number, updateZoneDto: UpdateZoneDto) {
+  async update(id: string, updateZoneDto: UpdateZoneDto) {
     const zone = await this.findOne(id);
     const updatedZone = Object.assign(zone, updateZoneDto);
     return this.zoneRepository.save(updatedZone);
   }
 
   // supprimer une zone
-  async remove(id: number) {
+  async remove(id: string) {
     const zone = await this.findOne(id);
     await this.zoneRepository.remove(zone);
     return zone;

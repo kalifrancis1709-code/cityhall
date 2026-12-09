@@ -21,8 +21,8 @@ export enum ActivityType {
 @Entity('activities')
 @Index(['user', 'dateCreation'])
 export class Activity {
-  @PrimaryGeneratedColumn()
-  id!: number;
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
 
   @Column({ length: 150 })
   action!: string;

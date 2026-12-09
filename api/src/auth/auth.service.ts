@@ -105,13 +105,13 @@ export class AuthService {
       throw new UnauthorizedException('Non-exitent passworld');
     }
 
-    const isValidPassword = await argon2.verify({dto.currentPassword, user.passWord});
+    const isValidPassword = await argon2.verify(dto.currentPassword, user.passWord);
 
     if (!isValidPassword){
       throw new UnauthorizedException ('This password is invalid')
     }
 
-    const newPassword = await argon2.hash({newPassword, 10})
+    const newPassword = await argon2.hash(dto.newPassword, 10)
   }
 
   private generatePayload(user: any) {
