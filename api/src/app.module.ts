@@ -7,6 +7,7 @@ import { UsersModule } from './users/users.module';
 import { PostsModule } from './posts/posts.module';
 import { AuthModule } from './auth/auth.module';
 import { ZoneModule } from './zone/zone.module';
+import { ActivitiesModule } from './activities/activities.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { ZoneModule } from './zone/zone.module';
     UsersModule,
     PostsModule,
     ZoneModule,
+    ActivitiesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
