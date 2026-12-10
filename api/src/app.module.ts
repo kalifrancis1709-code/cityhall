@@ -8,7 +8,7 @@ import { PostsModule } from './posts/posts.module';
 import { AuthModule } from './auth/auth.module';
 import { ZoneModule } from './zone/zone.module';
 import { ActivitiesModule } from './activities/activities.module';
-import { ContribuableModule } from './contribuable/contribuable.module';
+import { ContribuableModule } from './contribuables/contribuable.module';
 import { ActivitesModule } from './activites/activites.module';
 
 @Module({

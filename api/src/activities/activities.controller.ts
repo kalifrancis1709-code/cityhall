@@ -1,4 +1,3 @@
-
 import {
   Controller,
   Get,
@@ -7,7 +6,7 @@ import {
   Patch,
   Param,
   Delete,
-  ParseIntPipe,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 
 import { ActivitiesService } from './activities.service';
@@ -32,24 +31,24 @@ export class ActivitiesController {
     return this.activitiesService.findAll();
   }
 
-  // Récupérer une activité par son identifiant
-  @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.activitiesService.findOne(id);
-  }
-
   // Récupérer les activités d'un utilisateur
   @Get('user/:userId')
   findByUserId(
-    @Param('userId', ParseIntPipe) userId: number,
+    @Param('userId', ParseUUIDPipe) userId: string,
   ) {
     return this.activitiesService.findByUserId(userId);
+  }
+
+  // Récupérer une activité par son identifiant
+  @Get(':id')
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
+    return this.activitiesService.findOne(id);
   }
 
   // Modifier une activité
   @Patch(':id')
   update(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateActivityDto: UpdateActivityDto,
   ) {
     return this.activitiesService.update(id, updateActivityDto);
@@ -57,7 +56,7 @@ export class ActivitiesController {
 
   // Supprimer une activité
   @Delete(':id')
-  remove(@Param('id', ParseIntPipe) id: number) {
+  remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.activitiesService.remove(id);
   }
 }

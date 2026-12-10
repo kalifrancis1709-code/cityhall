@@ -39,7 +39,7 @@ export class ActivitiesService {
     });
   }
 
-  // Récupérer une activité par son identifiant
+  // Récupérer une activité par son UUID
   async findOne(id: string): Promise<Activity> {
     const activity = await this.activityRepository.findOne({
       where: { id },
@@ -48,7 +48,7 @@ export class ActivitiesService {
 
     if (!activity) {
       throw new NotFoundException(
-    `Activité avec ID ${id} introuvable.`,
+        `Activité avec ID ${id} introuvable.`,
       );
     }
 
@@ -86,7 +86,6 @@ export class ActivitiesService {
   // Supprimer une activité
   async remove(id: string): Promise<void> {
     const activity = await this.findOne(id);
-
     await this.activityRepository.remove(activity);
   }
 }

@@ -1,6 +1,5 @@
-
 import {
-  Injectable,
+    Injectable,
   NotFoundException,
 } from '@nestjs/common';
 
@@ -11,7 +10,6 @@ import { randomUUID } from 'crypto';
 import { Contribuable } from './entities/contribuable.entity';
 import { CreateContribuableDto } from './dto/create-contribuable.dto';
 import { UpdateContribuableDto } from './dto/update-contribuable.dto';
-
 @Injectable()
 export class ContribuableService {
   constructor(

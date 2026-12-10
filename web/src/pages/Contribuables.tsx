@@ -173,6 +173,10 @@ function FilterSelect({
 }
 
 export default function Contribuables() {
+// la route vers l'API 
+// try{
+//   const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:3000";
+// }
   const [searchParams, setSearchParams] = useSearchParams();
 
   const q = searchParams.get("q") ?? "";

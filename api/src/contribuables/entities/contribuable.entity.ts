@@ -6,7 +6,7 @@ import {
   JoinColumn,
   Index,
 } from 'typeorm';
-import { Activity } from '../../activities/entities/activity.entity';
+import { Activite } from '../../activites/entities/activite.entity';
 import { User } from '../../users/entities/user.entity';
 import { Zone } from '../../zone/entities/zone.entity';
 
@@ -54,9 +54,9 @@ export class Contribuable {
   @Column({ name: 'activite_id', type: 'uuid' })
   activiteId!: string;
 
-  @ManyToOne(() => Activity)
+  @ManyToOne(() => Activite)
   @JoinColumn({ name: 'activite_id' })
-  activite!: Activity;
+  activite!: Activite;
 
   @Column({ length: 12, default: 'a_valider' })
   statut!: string;
@@ -68,12 +68,12 @@ export class Contribuable {
   })
   motifRejet!: string | null;
 
-  @Column({ name: 'cree_par', type: 'uuid' })
-  creePar!: string;
+  @Column({ name: 'cree_par', type: 'uuid', nullable: true })
+  creePar!: string | null;
 
-  @ManyToOne(() => User)
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'cree_par' })
-  createur!: User;
+  createur!: User | null;
 
   @Column({
     name: 'valide_par',
