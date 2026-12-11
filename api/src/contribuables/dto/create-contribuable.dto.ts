@@ -1,16 +1,18 @@
-
+import { type } from 'os';
+import { ContribuableType } from '../entities/contribuable.entity';
 import {
   IsString,
   IsNotEmpty,
   IsOptional,
   IsUUID,
+  IsEnum,
   MaxLength,
 } from 'class-validator';
 
 export class CreateContribuableDto {
-  @IsString()
-  @IsNotEmpty()
-  type!: string;
+  @IsEnum(ContribuableType)
+  @IsNotEmpty({ message: 'Le type est requis' })
+  type!: ContribuableType;
 
   @IsString()
   @IsNotEmpty()

@@ -8,6 +8,7 @@ import { Repository } from 'typeorm';
 import { Session } from '../sessions/entities/session.entity';
 import * as argon2 from 'argon2';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { identity } from 'rxjs';
 
 @Injectable()
 export class AuthService {
@@ -69,7 +70,7 @@ export class AuthService {
     };
   }
 
-  async me(userId: number) {
+  async me(userId: string) {
     const user = await this.userRepository.findOne({
       where: { id: userId },
       select: {
@@ -89,7 +90,7 @@ export class AuthService {
     return user;
   }
 
-  async changePassword(userId: number, dto: ChangePasswordDto) {
+  async changePassword(userId: string, dto: ChangePasswordDto) {
     const validPassword = await this.userRepository.findOne({
       where: { id: userId},
       select: {
@@ -105,18 +106,18 @@ export class AuthService {
       throw new UnauthorizedException('Non-exitent passworld');
     }
 
-    const isValidPassword = await argon2.verify(dto.currentPassword, user.passWord);
+    const isValidPassword = await argon2.verify(dto.currentPassword, validPassword.password);
 
     if (!isValidPassword){
       throw new UnauthorizedException ('This password is invalid')
     }
 
-    const newPassword = await argon2.hash(dto.newPassword, 10)
+    const newPassword = await argon2.hash(dto.newPassword, pa10)
   }
 
   private generatePayload(user: any) {
     return {
-      sub: user.id,
+      sub: user.id, 
       email: user.email,
       role: user.role,
     };
