@@ -1,12 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 
+
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 
 type TypeEntite = "personne_physique" | "entreprise";
 type Ref = { id: string; nom: string };
 
 function useRefs(path: string) {
+  // {zones.map((z) => (
+  //   <option key={z.id} value={z.id}>{z.name}</option>
+  // ))}
   const [items, setItems] = useState<Ref[]>([]);
   useEffect(() => {
     fetch(`${API_URL}/${path}`)

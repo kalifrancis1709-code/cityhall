@@ -1,4 +1,3 @@
-
 import {
   Controller,
   Get,
@@ -16,9 +15,7 @@ import { UpdateContribuableDto } from './dto/update-contribuable.dto';
 
 @Controller('contribuables')
 export class ContribuableController {
-  constructor(
-    private readonly contribuableService: ContribuableService,
-  ) {}
+  constructor(private readonly contribuableService: ContribuableService) {}
 
   // Enregistrer un contribuable
   @Post()

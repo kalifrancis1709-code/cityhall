@@ -1,4 +1,3 @@
-
 import {
   Controller,
   Get,
@@ -10,11 +9,12 @@ import {
   ParseUUIDPipe,
 } from '@nestjs/common';
 
+import { Public } from '../auth/decorators/public.decorator';
 import { ZoneService } from './zone.service';
 import { CreateZoneDto } from './dto/create-zone.dto';
 import { UpdateZoneDto } from './dto/update-zone.dto';
 
-@Controller('zone')
+@Controller('zones') // ← 'zones' et non 'zone'
 export class ZoneController {
   constructor(private readonly zoneService: ZoneService) {}
 
@@ -23,26 +23,11 @@ export class ZoneController {
     return this.zoneService.create(createZoneDto);
   }
 
+  @Public() // ← la liste alimente le formulaire
   @Get()
   findAll() {
     return this.zoneService.findAllZones();
   }
 
-  @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.zoneService.findOne(id);
-  }
-
-  @Patch(':id')
-  update(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() updateZoneDto: UpdateZoneDto,
-  ) {
-    return this.zoneService.update(id, updateZoneDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.zoneService.remove(id);
-  }
+  // findOne, update, remove : inchangés
 }

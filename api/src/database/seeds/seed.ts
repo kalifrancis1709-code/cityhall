@@ -4,6 +4,7 @@ import * as argon2 from 'argon2';
 import AppDataSource from '../../data-source';
 import { User } from '../../users/entities/user.entity';
 import { Zone } from '../../zone/entities/zone.entity';
+import { Activite } from '../../activites/entities/activite.entity';
 
 async function seed() {
   try {
@@ -17,6 +18,25 @@ async function seed() {
       if (!exists) {
         await zoneRepo.save(zoneRepo.create({ name }));
         console.log(`Zone créée : ${name}`);
+      }
+    }
+
+    // --- Activités ---
+    const activiteRepo = AppDataSource.getRepository(Activite);
+    const activites = [
+      'Commerce de tissus',
+      'Quincaillerie',
+      'Restauration',
+      'Pharmacie',
+      'Coiffure',
+      'Vivres',
+      'Débit de boissons',
+    ];
+    for (const nom of activites) {
+      const exists = await activiteRepo.findOneBy({ nom });
+      if (!exists) {
+        await activiteRepo.save(activiteRepo.create({ nom }));
+        console.log(`Activité créée : ${nom}`);
       }
     }
 

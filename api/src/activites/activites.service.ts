@@ -1,26 +1,20 @@
 import { Injectable } from '@nestjs/common';
-import { CreateActiviteDto } from './dto/create-activite.dto';
-import { UpdateActiviteDto } from './dto/update-activite.dto';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Activite } from './entities/activite.entity';
 
 @Injectable()
 export class ActivitesService {
-  create(createActiviteDto: CreateActiviteDto) {
-    return 'This action adds a new activite';
-  }
+  constructor(
+    @InjectRepository(Activite)
+    private readonly repo: Repository<Activite>,
+  ) {}
 
   findAll() {
-    return `This action returns all activites`;
-  }
-
-  findOne(id: number) {
-    return `This action returns a #${id} activite`;
-  }
-
-  update(id: number, updateActiviteDto: UpdateActiviteDto) {
-    return `This action updates a #${id} activite`;
-  }
-
-  remove(id: number) {
-    return `This action removes a #${id} activite`;
+    return this.repo.find({
+      where: { estActive: true },
+      select: { id: true, nom: true },
+      order: { nom: 'ASC' },
+    });
   }
 }

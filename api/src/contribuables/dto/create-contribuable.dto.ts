@@ -21,8 +21,7 @@ export class CreateContribuableDto {
 
   @IsString()
   @IsNotEmpty()
-  @MaxLength(120)
-  responsableNom!: string;
+  adress!: string;
 
   @IsString()
   @IsNotEmpty()
