@@ -3,13 +3,14 @@ import { CreateZoneDto } from './dto/create-zone.dto';
 import { UpdateZoneDto } from './dto/update-zone.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Zone } from './entities/zone.entity';
-import { Repository } from 'typeorm/browser/repository/Repository.js';
+import { Repository } from 'typeorm';
 
 @Injectable()
 export class ZoneService {
   constructor(
     @InjectRepository(Zone)
-    private readonly zoneRepository: Repository<Zone>,) {}
+    private readonly zoneRepository: Repository<Zone>,
+  ) {}
 
   async create(createZoneDto: CreateZoneDto) {
     const zone = this.zoneRepository.create(createZoneDto);
@@ -22,7 +23,7 @@ export class ZoneService {
     return this.zoneRepository.find();
   }
 
-//recuperer une zone par son id
+  //recuperer une zone par son id
 
   async findOne(id: string): Promise<Zone> {
     const zone = await this.zoneRepository.findOne({ where: { id } });

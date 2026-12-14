@@ -1,51 +1,66 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 
-type TypeEntite = "PERSONNE_PHYSIQUE" | "ENTREPRISE";
+type TypeEntite = "personne_physique" | "entreprise";
+type Ref = { id: string; nom: string };
+
+function useRefs(path: string) {
+  const [items, setItems] = useState<Ref[]>([]);
+  useEffect(() => {
+    fetch(`${API_URL}/${path}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then(setItems)
+      .catch(() => setItems([]));
+  }, [path]);
+  return items;
+}
 
 export default function NouveauContribuable() {
-  const [type, setType] = useState<TypeEntite>("PERSONNE_PHYSIQUE");
+  const navigate = useNavigate();
+  const [type, setType] = useState<TypeEntite>("personne_physique");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setLoading(true);
+  const zones = useRefs("zones");
+  const activites = useRefs("activites");
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
     setError(null);
-    setSuccess(false);
+    setLoading(true);
 
-    const form = event.currentTarget;
-    const data = Object.fromEntries(new FormData(form));
+    const data = Object.fromEntries(new FormData(e.currentTarget));
 
     const payload = {
       type,
       nom: data.nom,
-      activite: data.activite,
+      responsableNom:
+        type === "entreprise" ? data.responsableNom || undefined : undefined,
       telephone: data.telephone,
-      zone: data.zone,
-      repere: data.repere || undefined,
-      identifiant: data.identifiant || undefined,
+      zoneId: data.zoneId,
+      activiteId: data.activiteId,
+      adresse: data.adresse || undefined,
+      pieceIdentite: data.pieceIdentite || undefined,
     };
 
     try {
-      const response = await fetch(`${API_URL}/contribuables`, {
+      const res = await fetch(`${API_URL}/contribuables`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        const message = Array.isArray(body?.message)
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        const msg = Array.isArray(body?.message)
           ? body.message.join(", ")
           : body?.message;
-        throw new Error(message ?? "Erreur lors de la création du contribuable");
+        throw new Error(msg ?? "Erreur lors de l'enregistrement");
       }
 
-      setSuccess(true);
-      form.reset();
+      navigate("/contribuables");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur réseau");
     } finally {
@@ -59,7 +74,6 @@ export default function NouveauContribuable() {
   return (
     <div className="flex flex-col bg-surface min-h-screen text-secondary items-center md:bg-page md:justify-center md:py-8">
       <div className="w-full bg-surface md:rounded-lg md:overflow-hidden md:w-[40rem]">
-        {/* En-tête */}
         <header className="py-4 bg-brand">
           <h1 className="mx-6 text-surface font-bold text-[18px]">
             Nouveau contribuable
@@ -69,116 +83,90 @@ export default function NouveauContribuable() {
           </p>
         </header>
 
-        {/* Sélection de l'entité */}
         <div className="grid grid-cols-2 mx-6 mt-5 rounded-md border border-border overflow-hidden">
           <button
             type="button"
-            className={tabClass(type === "PERSONNE_PHYSIQUE")}
-            onClick={() => setType("PERSONNE_PHYSIQUE")}
+            className={tabClass(type === "personne_physique")}
+            onClick={() => setType("personne_physique")}
           >
             Personne physique
           </button>
           <button
             type="button"
-            className={tabClass(type === "ENTREPRISE")}
-            onClick={() => setType("ENTREPRISE")}
+            className={tabClass(type === "entreprise")}
+            onClick={() => setType("entreprise")}
           >
             Entreprise
           </button>
         </div>
 
-        {/* Formulaire */}
         <form onSubmit={handleSubmit} className="flex flex-col mx-6">
           <label htmlFor="nom" className="mt-3 mb-1">
-            Nom et prénoms *
+            {type === "entreprise" ? "Nom de l'entreprise *" : "Nom et prénoms *"}
           </label>
           <input
-            type="text"
-            id="nom"
-            name="nom"
-            required
+            type="text" id="nom" name="nom" required
             placeholder="Mensah Afi"
             className="p-2 rounded-md border border-border placeholder:text-ink"
           />
 
-          <label htmlFor="activite" className="mt-3 mb-1">
-            Activité *
-          </label>
+          {type === "entreprise" && (
+            <>
+              <label htmlFor="responsableNom" className="mt-3 mb-1">
+                Nom du responsable *
+              </label>
+              <input
+                type="text" id="responsableNom" name="responsableNom" required
+                className="p-2 rounded-md border border-border"
+              />
+            </>
+          )}
+
+          <label htmlFor="activiteId" className="mt-3 mb-1">Activité *</label>
           <select
-            id="activite"
-            name="activite"
-            required
-            defaultValue=""
+            id="activiteId" name="activiteId" required defaultValue=""
             className="p-2 rounded-md border border-border text-ink"
           >
-            <option value="" disabled>
-              Choisir une activité
-            </option>
-            <option value="commerce_tissus">Commerce de tissus</option>
-            <option value="centre_formation">Centre de formation</option>
-            <option value="promoteur_immobilier">Promoteur immobilier</option>
+            <option value="" disabled>Choisir une activité</option>
+            {activites.map((a) => (
+              <option key={a.id} value={a.id}>{a.nom}</option>
+            ))}
           </select>
 
-          <label htmlFor="telephone" className="mt-3 mb-1">
-            Téléphone *
-          </label>
+          <label htmlFor="telephone" className="mt-3 mb-1">Téléphone *</label>
           <input
-            type="tel"
-            id="telephone"
-            name="telephone"
-            required
+            type="tel" id="telephone" name="telephone" required
             placeholder="+228 90 12 34 21"
             className="p-2 rounded-md border border-border placeholder:text-ink"
           />
 
-          <label htmlFor="zone" className="mt-3 mb-1">
-            Zone *
-          </label>
+          <label htmlFor="zoneId" className="mt-3 mb-1">Zone *</label>
           <select
-            id="zone"
-            name="zone"
-            required
-            defaultValue=""
+            id="zoneId" name="zoneId" required defaultValue=""
             className="p-2 rounded-md border border-border text-ink"
           >
-            <option value="" disabled>
-              Choisir une zone
-            </option>
-            <option value="grand_marche">Grand marché</option>
-            <option value="assiyeye">Assiyéyé</option>
-            <option value="kegue">Kégué</option>
+            <option value="" disabled>Choisir une zone</option>
+            {zones.map((z) => (
+              <option key={z.id} value={z.id}>{z.nom}</option>
+            ))}
           </select>
 
-          <label htmlFor="repere" className="mt-3 mb-1">
-            Repère / n° d'étal
-          </label>
+          <label htmlFor="adresse" className="mt-3 mb-1">Repère / n° d'étal</label>
           <input
-            type="text"
-            id="repere"
-            name="repere"
+            type="text" id="adresse" name="adresse"
             placeholder="Allée B, étal 112"
             className="p-2 rounded-md border border-border placeholder:text-ink"
           />
 
-          <label htmlFor="identifiant" className="mt-3 mb-1">
-            Pièce d'identité
-          </label>
+          <label htmlFor="pieceIdentite" className="mt-3 mb-1">Pièce d'identité</label>
           <input
-            type="text"
-            id="identifiant"
-            name="identifiant"
+            type="text" id="pieceIdentite" name="pieceIdentite"
             placeholder="Facultatif"
             className="p-2 rounded-md border border-border"
           />
 
           {error && <p className="mt-3 text-rejected text-sm">{error}</p>}
-          {success && (
-            <p className="mt-3 text-sm">
-              Fiche enregistrée, en attente de validation.
-            </p>
-          )}
 
-          {/* Bouton d'enregistrement */}
           <button
             type="submit"
             disabled={loading}
