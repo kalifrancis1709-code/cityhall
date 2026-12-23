@@ -32,7 +32,7 @@ export class ContribuableService {
     dto: CreateContribuableDto,
     creeParId: string | null = null, // à remplacer par l'utilisateur connecté (JWT)
   ): Promise<Contribuable> {
-    if (dto.type === ContribuableType.ENTREPRISE && !dto.responsableNom) {
+    if (dto.type === ContribuableType.ENTREPRISE && !dto.adresse) {
       throw new BadRequestException(
         'Le nom du responsable est requis pour une entreprise',
       );
@@ -52,7 +52,7 @@ export class ContribuableService {
     const contribuable = this.contribuableRepository.create({
       ...dto,
       telephone,
-      responsableNom: dto.responsableNom ?? dto.nom, // personne physique : lui-même
+      adresse: dto.adresse ?? dto.nom, // personne physique : lui-même
       code: `CON-${randomUUID().slice(0, 8).toUpperCase()}`,
       statut: ContribuableStatut.A_VALIDER,
       creePar: creeParId,

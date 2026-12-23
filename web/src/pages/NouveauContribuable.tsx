@@ -40,8 +40,8 @@ export default function NouveauContribuable() {
     const payload = {
       type,
       nom: data.nom,
-      responsableNom:
-        type === "entreprise" ? data.responsableNom || undefined : undefined,
+      adresse:
+        type === "entreprise" ? data.adresse || undefined : undefined,
       telephone: data.telephone,
       zoneId: data.zoneId,
       activiteId: data.activiteId,

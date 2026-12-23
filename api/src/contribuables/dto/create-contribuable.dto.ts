@@ -1,4 +1,3 @@
-import { type } from 'os';
 import { ContribuableType } from '../entities/contribuable.entity';
 import {
   IsString,
