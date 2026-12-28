@@ -14,7 +14,7 @@ export class Taxe {
   @Column({ type: 'text' })
   baseLegale!: string;
 
-  @Column({ length: 12 })
+  @Column({ length: 13 })
   periodicite!: string;
 
   @Column({ type: 'int' })

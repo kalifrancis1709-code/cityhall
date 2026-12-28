@@ -5,6 +5,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   OneToMany,
+  ManyToMany,
 } from 'typeorm';
 
 import { Post } from '../../posts/entities/post.entity';
@@ -13,8 +14,8 @@ import { Session } from '../../sessions/entities/session.entity';
 
 @Entity('zones')
 export class Zone {
-  @PrimaryGeneratedColumn()
-  id!: number;
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
 
   @Column({ length: 100 })
   name!: string;
@@ -50,6 +51,6 @@ export class Zone {
   sessions!: Session[];
 
   // Une zone peut contenir plusieurs utilisateurs
-  @OneToMany(() => User, (user) => user.zone)
+  @ManyToMany(() => User, (user) => user.zones)
   users!: User[];
 }

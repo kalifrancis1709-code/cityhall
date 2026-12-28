@@ -33,7 +33,7 @@ export default function Dashboard() {
           </Link>
 
           <Link
-            to="/tableau-de-bord"
+            to="/"
             className="rounded-lg focus:bg-brand focus:text-surface focus:font-semibold focus:outline-none"
           >
             <li className="px-3 py-2 rounded-lg hover:bg-brand hover:text-surface hover:font-semibold">
@@ -98,14 +98,14 @@ export default function Dashboard() {
             </li>
           </Link>
 
-          <Link
-            to=""
+          {/* <Link
+            to="/"
             className="rounded-lg focus:bg-brand focus:text-surface focus:font-semibold focus:outline-none"
           >
             <li className="px-3 py-2 rounded-lg hover:bg-brand hover:text-surface hover:font-semibold">
               Impayés
             </li>
-          </Link>
+          </Link> */}
 
           <Link
             to="/Journal-audit"
