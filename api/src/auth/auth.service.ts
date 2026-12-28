@@ -200,7 +200,7 @@ export class AuthService {
     };
   }
 
-  async me(userId: number) {
+  async me(userId: string) {
     const user = await this.userRepository.findOne({
       where: { id: userId },
       select: {
@@ -241,7 +241,7 @@ export class AuthService {
     };
   }
 
-  async changePassword(userId: number, dto: ChangePasswordDto) {
+  async changePassword(userId: string, dto: ChangePasswordDto) {
     const user = await this.userRepository.findOne({
       where: { id: userId },
       select: {

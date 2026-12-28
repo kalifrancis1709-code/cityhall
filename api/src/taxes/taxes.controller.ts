@@ -13,6 +13,8 @@ import { TaxesService } from './taxes.service';
 import { CreateTaxeDto } from './dto/create-taxe.dto';
 import { UpdateTaxeDto } from './dto/update-taxe.dto';
 import { CreateTarifDto } from './dto/create-tarif.dto';
+import { UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @Controller('taxes')
 export class TaxesController {
@@ -21,6 +23,11 @@ export class TaxesController {
   @Get()
   findAll() {
     return this.taxesService.findAll();
+  }
+
+  @Get('activites')
+  findActivites() {
+    return this.taxesService.findActivites();
   }
 
   @Get(':id')
@@ -44,12 +51,13 @@ export class TaxesController {
   }
 
   @Post(':id/tarifs')
+  @UseGuards(JwtAuthGuard)
   createTarif(
     @Param('id') id: string,
     @Body() dto: CreateTarifDto,
     @Req() req: any,
   ) {
-    return this.taxesService.createTarif(id, dto, req.user.sub);
+    return this.taxesService.createTarif(id, dto, req.user.id);
   }
 
   @Patch(':id/tarifs/:tarifId')

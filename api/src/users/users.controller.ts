@@ -29,22 +29,22 @@ export class UsersController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: number, @Body() dto: UpdateUserDto) {
+  update(@Param('id') id: string, @Body() dto: UpdateUserDto) {
     return this.usersService.update(id, dto);
   }
 
   @Post(':id/desactiver')
-  deactivate(@Param('id') id: number) {
+  deactivate(@Param('id') id: string) {
     return this.usersService.unactivate(id);
   }
 
   @Post(':id/reactiver')
-  reactivate(@Param('id') id: number) {
+  reactivate(@Param('id') id: string) {
     return this.usersService.reactivate(id);
   }
 
   @Post(':id/reinitialiser')
-  resetPassword(@Param('id') id: number) {
+  resetPassword(@Param('id') id: string) {
     return this.usersService.resetPassword(id);
   }
 }

@@ -7,6 +7,8 @@ import { UsersModule } from './users/users.module';
 import { PostsModule } from './posts/posts.module';
 import { AuthModule } from './auth/auth.module';
 import { TaxesModule } from './taxes/taxes.module';
+import { EncaissementsModule } from './encaissements/encaissements.module';
+import { QuittancesModule } from './quittances/quittances.module';
 
 @Module({
   imports: [
@@ -36,6 +38,8 @@ import { TaxesModule } from './taxes/taxes.module';
     UsersModule,
     PostsModule,
     TaxesModule,
+    EncaissementsModule,
+    QuittancesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

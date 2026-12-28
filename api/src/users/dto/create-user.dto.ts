@@ -5,6 +5,7 @@ import {
   IsString,
   MinLength,
   IsNumber,
+  IsUUID,
 } from 'class-validator';
 
 export class CreateUserDto {
@@ -28,6 +29,6 @@ export class CreateUserDto {
   role?: string;
 
   @IsOptional()
-  @IsNumber()
-  zoneId?: number;
+  @IsUUID()
+  zoneId?: string;
 }

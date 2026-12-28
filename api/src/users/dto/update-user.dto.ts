@@ -1,4 +1,4 @@
-import { IsEmail, IsOptional, IsString, IsNumber } from 'class-validator';
+import { IsEmail, IsOptional, IsString, IsUUID } from 'class-validator';
 
 export class UpdateUserDto {
   @IsOptional()
@@ -18,6 +18,6 @@ export class UpdateUserDto {
   role?: string;
 
   @IsOptional()
-  @IsNumber()
-  zoneId?: number;
+  @IsUUID()
+  zoneId?: string;
 }

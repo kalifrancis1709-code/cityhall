@@ -39,7 +39,7 @@ export default function Utilisateurs() {
 
     async function charger() {
       try {
-        const res = await fetch("http://localhost:3000/users", {
+        const res = await fetch("http://localhost:3000/api/users", {
           headers: { Authorization: `Bearer ${token}` },
         });
 
@@ -95,8 +95,8 @@ export default function Utilisateurs() {
 
     try {
       const url = editUser
-        ? `http://localhost:3000/users/${editUser}`
-        : "http://localhost:3000/users";
+        ? `http://localhost:3000/api/users/${editUser}`
+        : "http://localhost:3000/api/users";
 
       const res = await fetch(url, {
         method: editUser ? "PATCH" : "POST",

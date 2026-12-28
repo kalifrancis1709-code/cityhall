@@ -1,4 +1,4 @@
-import { Entity, PrimaryColumn } from 'typeorm';
+import { Entity, PrimaryColumn, Column } from 'typeorm';
 
 @Entity('compteur')
 export class Compteur {
@@ -8,6 +8,6 @@ export class Compteur {
   @PrimaryColumn({ type: 'int' })
   annee!: number;
 
-  @PrimaryColumn({ type: 'int', default: 0 })
+  @Column({ type: 'int', default: 0 })
   valeur!: number;
 }

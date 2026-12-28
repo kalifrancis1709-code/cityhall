@@ -39,6 +39,10 @@ export class TaxesService {
     });
   }
 
+  findActivites() {
+    return this.activityRepository.find();
+  }
+
   async findOne(id: string) {
     const taxe = await this.taxeRepository.findOneBy({ id });
 

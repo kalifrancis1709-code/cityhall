@@ -26,7 +26,7 @@ export class UsersService {
   async findAll(role?: string, q?: string) {
     const users = await this.userRepository.find({
       where: role ? { role } : {},
-      relations: ['zone'],
+      relations: ['zones'],
       order: { id: 'DESC' },
     });
 
@@ -70,7 +70,7 @@ export class UsersService {
       email: dto.email,
       password,
       role: dto.role ?? 'cityhall_user',
-      zone,
+      zones: zone ? [zone] : [],
     });
 
     const savedUser = await this.userRepository.save(user);
@@ -80,7 +80,7 @@ export class UsersService {
     return result;
   }
 
-  async update(id: number, dto: UpdateUserDto) {
+  async update(id: string, dto: UpdateUserDto) {
     const user = await this.userRepository.findOne({
       where: { id },
     });
@@ -106,7 +106,7 @@ export class UsersService {
         throw new NotFoundException('Zone introuvable.');
       }
 
-      user.zone = zone;
+      user.zones = [zone];
     }
 
     if (dto.firstName !== undefined) {
@@ -128,19 +128,19 @@ export class UsersService {
     return this.userRepository.save(user);
   }
 
-  async unactivate(id: number) {
+  async unactivate(id: string) {
     throw new BadRequestException(
       'Le champ de statut doit être ajouté à User pour désactiver ce compte.',
     );
   }
 
-  async reactivate(id: number) {
+  async reactivate(id: string) {
     throw new BadRequestException(
       'Le champ de statut doit être ajouté à User pour réactiver ce compte.',
     );
   }
 
-  async resetPassword(id: number) {
+  async resetPassword(id: string) {
     const user = await this.userRepository.findOne({
       where: { id },
     });

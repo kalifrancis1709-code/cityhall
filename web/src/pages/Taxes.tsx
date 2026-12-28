@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import type { Activite, Periodicity, Taxe } from "../interface/Taxe";
+import type { Activite, Periodicity, Rate, Taxe } from "../interface/Taxe";
 
 const PERIODICITIES = [
   { value: "mensuelle", label: "Mensuelle" },
@@ -40,28 +40,37 @@ async function apiRequest(url: string, options: RequestInit = {}) {
     throw new Error(error?.message || `Erreur du serveur (${response.status})`);
   }
 
-  if (response.status === 204) {
-    return null;
-  }
+  if (response.status === 204) return null;
 
   return response.json();
 }
 
-function getCurrentRate(taxe: Taxe) {
-  if (!taxe.versions || taxe.versions.length === 0) {
-    return undefined;
-  }
+function getList<T>(result: any): T[] {
+  if (Array.isArray(result)) return result;
+  if (Array.isArray(result?.items)) return result.items;
+  if (Array.isArray(result?.data)) return result.data;
+  return [];
+}
 
-  const sortedVersions = [...taxe.versions].sort(
+function getCurrentRate(tax: Taxe) {
+  if (!tax.versions?.length) return undefined;
+
+  return [...tax.versions].sort(
     (a, b) => new Date(b.dateEffet).getTime() - new Date(a.dateEffet).getTime(),
-  );
-
-  return sortedVersions[0];
+  )[0];
 }
 
 function formatDate(date: string) {
   return new Date(date).toLocaleDateString("fr-FR");
 }
+
+type ViewMode =
+  | "details"
+  | "creation"
+  | "modification"
+  | "nouveauTarif"
+  | "modifierTarif"
+  | "activites";
 
 export default function Taxes() {
   const { id } = useParams();
@@ -69,16 +78,14 @@ export default function Taxes() {
 
   const [taxes, setTaxes] = useState<Taxe[]>([]);
   const [activites, setActivites] = useState<Activite[]>([]);
-  const [taxeSelectionnee, setTaxeSelectionnee] = useState<Taxe | null>(null);
 
   const [chargement, setChargement] = useState(true);
+  const [enregistrement, setEnregistrement] = useState(false);
   const [erreur, setErreur] = useState("");
   const [message, setMessage] = useState("");
-  const [enregistrement, setEnregistrement] = useState(false);
 
-  const [creationOuverte, setCreationOuverte] = useState(false);
-  const [tarifOuvert, setTarifOuvert] = useState(false);
-  const [activitesOuvertes, setActivitesOuvertes] = useState(false);
+  const [mode, setMode] = useState<ViewMode>("details");
+  const [taxeSelectionnee, setTaxeSelectionnee] = useState<Taxe | null>(null);
 
   const [nouvelleTaxe, setNouvelleTaxe] = useState({
     code: "",
@@ -88,137 +95,186 @@ export default function Taxes() {
     jourEcheance: "10",
   });
 
+  const [modifications, setModifications] = useState({
+    code: "",
+    libelle: "",
+    baseLegale: "",
+    periodicite: "mensuelle" as Periodicity,
+    jourEcheance: "",
+  });
+
   const [nouveauTarif, setNouveauTarif] = useState({
     montant: "",
     dateEffet: "",
   });
 
+  const [tarifSelectionne, setTarifSelectionne] = useState<Rate | null>(null);
+
   const [activitesSelectionnees, setActivitesSelectionnees] = useState<
     string[]
   >([]);
 
-  const [modifications, setModifications] = useState({
-    periodicite: "mensuelle" as Periodicity,
-    jourEcheance: "",
-    baseLegale: "",
-  });
-
-  // Utiliser la fiche correspondant à l'identifiant de l'URL.
-  // Sinon, utiliser la taxe déjà présente dans la liste.
-  const selected =
-    (taxeSelectionnee?.id === id ? taxeSelectionnee : null) ||
-    taxes.find((taxe) => taxe.id === id);
+  const panneauOuvert = Boolean(id) || mode !== "details";
 
   async function chargerTaxes() {
-    try {
-      setErreur("");
+    const resultat = await apiRequest("http://localhost:3000/api/taxes");
 
-      const resultat = await apiRequest("http://localhost:3000/api/taxes");
+    const liste = getList<Taxe>(resultat);
+    setTaxes(liste);
 
-      const liste = Array.isArray(resultat)
-        ? resultat
-        : resultat.items || resultat.data || [];
-
-      setTaxes(liste);
-    } catch (error) {
-      setErreur(
-        error instanceof Error
-          ? error.message
-          : "Impossible de charger les taxes.",
-      );
-    } finally {
-      setChargement(false);
-    }
+    return liste;
   }
 
   async function chargerActivites() {
-    try {
-      const resultat = await apiRequest("http://localhost:3000/api/activites");
+    const resultat = await apiRequest(
+      "http://localhost:3000/api/taxes/activites",
+    );
 
-      const liste = Array.isArray(resultat)
-        ? resultat
-        : resultat.items || resultat.data || [];
-
-      setActivites(liste);
-    } catch (error) {
-      console.error("Erreur lors du chargement des activités :", error);
-    }
+    setActivites(getList<Activite>(resultat));
   }
 
-  // Charger la liste des taxes et les activités.
+  async function chargerDetailTaxe(taxeId: string) {
+    const resultat = await apiRequest(
+      `http://localhost:3000/api/taxes/${taxeId}`,
+    );
+
+    const tarifsResultat = await apiRequest(
+      `http://localhost:3000/api/taxes/${taxeId}/tarifs`,
+    );
+
+    const taxe = {
+      ...resultat,
+      versions: getList<Rate>(tarifsResultat),
+      activites: resultat.activites || [],
+    } as Taxe;
+
+    setTaxeSelectionnee(taxe);
+
+    setTaxes((anciennesTaxes) =>
+      anciennesTaxes.map((ancienneTaxe) =>
+        ancienneTaxe.id === taxe.id ? taxe : ancienneTaxe,
+      ),
+    );
+
+    setModifications({
+      code: taxe.code || "",
+      libelle: taxe.libelle || "",
+      baseLegale: taxe.baseLegale || "",
+      periodicite: taxe.periodicite,
+      jourEcheance: String(taxe.jourEcheance),
+    });
+
+    setActivitesSelectionnees(taxe.activites.map((activite) => activite.id));
+
+    return taxe;
+  }
+
   useEffect(() => {
-    chargerTaxes();
-    chargerActivites();
+    async function initialiser() {
+      try {
+        setChargement(true);
+        setErreur("");
+
+        await Promise.all([chargerTaxes(), chargerActivites()]);
+      } catch (error) {
+        setErreur(
+          error instanceof Error
+            ? error.message
+            : "Impossible de charger les données.",
+        );
+      } finally {
+        setChargement(false);
+      }
+    }
+
+    initialiser();
   }, []);
 
-  // Charger les informations détaillées de la taxe sélectionnée.
   useEffect(() => {
     if (!id) {
       setTaxeSelectionnee(null);
       return;
     }
 
-    async function chargerDetail() {
+    async function chargerSelection() {
       try {
         setErreur("");
-
-        const resultat = await apiRequest(
-          `http://localhost:3000/api/taxes/${id}`,
-        );
-
-        // Les tarifs possèdent leur propre route dans le contrôleur.
-        const resultatTarifs = await apiRequest(
-          `http://localhost:3000/api/taxes/${id}/tarifs`,
-        );
-
-        const tarifs = Array.isArray(resultatTarifs)
-          ? resultatTarifs
-          : resultatTarifs?.items || resultatTarifs?.data || [];
-
-        const taxeComplete = {
-          ...resultat,
-          versions: tarifs,
-        };
-
-        setTaxeSelectionnee(taxeComplete);
-
-        setModifications({
-          periodicite: taxeComplete.periodicite,
-          jourEcheance: String(taxeComplete.jourEcheance),
-          baseLegale: taxeComplete.baseLegale || "",
-        });
-
-        setActivitesSelectionnees(
-          taxeComplete.activites?.map((activite: Activite) => activite.id) ||
-            [],
-        );
+        await chargerDetailTaxe(id);
+        setMode("details");
       } catch (error) {
-        setTaxeSelectionnee(null);
         setErreur(
           error instanceof Error
             ? error.message
-            : "Impossible de récupérer cette taxe.",
+            : "Impossible de charger cette taxe.",
         );
       }
     }
 
-    chargerDetail();
+    chargerSelection();
   }, [id]);
+
+  function ouvrirCreation() {
+    setErreur("");
+    setMessage("");
+    setNouvelleTaxe({
+      code: "",
+      libelle: "",
+      baseLegale: "",
+      periodicite: "mensuelle",
+      jourEcheance: "10",
+    });
+    setMode("creation");
+    navigate("/taxes");
+  }
+
+  function ouvrirModification() {
+    if (!taxeSelectionnee) return;
+
+    setModifications({
+      code: taxeSelectionnee.code,
+      libelle: taxeSelectionnee.libelle,
+      baseLegale: taxeSelectionnee.baseLegale,
+      periodicite: taxeSelectionnee.periodicite,
+      jourEcheance: String(taxeSelectionnee.jourEcheance),
+    });
+
+    setErreur("");
+    setMessage("");
+    setMode("modification");
+  }
+
+  function retourDetails() {
+    setErreur("");
+    setMessage("");
+
+    if (id) {
+      setMode("details");
+    } else {
+      setMode("details");
+      setTaxeSelectionnee(null);
+    }
+  }
+
+  function retourListe() {
+    setMode("details");
+    setTaxeSelectionnee(null);
+    navigate("/taxes");
+  }
 
   async function creerTaxe() {
     if (
       !nouvelleTaxe.code.trim() ||
       !nouvelleTaxe.libelle.trim() ||
-      !nouvelleTaxe.baseLegale.trim()
+      !nouvelleTaxe.baseLegale.trim() ||
+      !nouvelleTaxe.jourEcheance
     ) {
       setErreur("Veuillez remplir tous les champs.");
       return;
     }
 
-    if (
-      Number(nouvelleTaxe.jourEcheance) < 1 ||
-      Number(nouvelleTaxe.jourEcheance) > 28
-    ) {
+    const jour = Number(nouvelleTaxe.jourEcheance);
+
+    if (jour < 1 || jour > 28) {
       setErreur("Le jour d'échéance doit être compris entre 1 et 28.");
       return;
     }
@@ -230,33 +286,31 @@ export default function Taxes() {
       const resultat = await apiRequest("http://localhost:3000/api/taxes", {
         method: "POST",
         body: JSON.stringify({
-          code: nouvelleTaxe.code,
-          libelle: nouvelleTaxe.libelle,
-          baseLegale: nouvelleTaxe.baseLegale,
+          code: nouvelleTaxe.code.trim(),
+          libelle: nouvelleTaxe.libelle.trim(),
+          baseLegale: nouvelleTaxe.baseLegale.trim(),
           periodicite: nouvelleTaxe.periodicite,
-          jourEcheance: Number(nouvelleTaxe.jourEcheance),
+          jourEcheance: jour,
         }),
       });
 
       await chargerTaxes();
 
-      setCreationOuverte(false);
-      setNouvelleTaxe({
-        code: "",
-        libelle: "",
-        baseLegale: "",
-        periodicite: "mensuelle",
-        jourEcheance: "10",
-      });
+      setMessage("La taxe a été créée.");
 
       if (resultat?.id) {
+        await chargerDetailTaxe(String(resultat.id));
         navigate(`/taxes/${resultat.id}`);
+        setMode("details");
+      } else {
+        setMode("details");
+        navigate("/taxes");
       }
-
-      setMessage("La taxe a été créée.");
     } catch (error) {
       setErreur(
-        error instanceof Error ? error.message : "La création a échoué.",
+        error instanceof Error
+          ? error.message
+          : "La création de la taxe a échoué.",
       );
     } finally {
       setEnregistrement(false);
@@ -264,14 +318,19 @@ export default function Taxes() {
   }
 
   async function modifierTaxe() {
-    if (!selected) return;
+    if (!taxeSelectionnee) return;
+
+    const jour = Number(modifications.jourEcheance);
 
     if (
+      !modifications.code.trim() ||
+      !modifications.libelle.trim() ||
+      !modifications.baseLegale.trim() ||
       !modifications.jourEcheance ||
-      Number(modifications.jourEcheance) < 1 ||
-      Number(modifications.jourEcheance) > 28
+      jour < 1 ||
+      jour > 28
     ) {
-      setErreur("Le jour d'échéance doit être compris entre 1 et 28.");
+      setErreur("Vérifiez les informations saisies.");
       return;
     }
 
@@ -279,35 +338,24 @@ export default function Taxes() {
       setEnregistrement(true);
       setErreur("");
 
-      await apiRequest(`http://localhost:3000/api/taxes/${selected.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          periodicite: modifications.periodicite,
-          jourEcheance: Number(modifications.jourEcheance),
-          baseLegale: modifications.baseLegale,
-        }),
-      });
+      await apiRequest(
+        `http://localhost:3000/api/taxes/${taxeSelectionnee.id}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            code: modifications.code.trim(),
+            libelle: modifications.libelle.trim(),
+            baseLegale: modifications.baseLegale.trim(),
+            periodicite: modifications.periodicite,
+            jourEcheance: jour,
+          }),
+        },
+      );
 
       await chargerTaxes();
+      await chargerDetailTaxe(taxeSelectionnee.id);
 
-      // Recharger la fiche pour afficher les valeurs enregistrées.
-      const resultat = await apiRequest(
-        `http://localhost:3000/api/taxes/${selected.id}`,
-      );
-
-      const resultatTarifs = await apiRequest(
-        `http://localhost:3000/api/taxes/${selected.id}/tarifs`,
-      );
-
-      const tarifs = Array.isArray(resultatTarifs)
-        ? resultatTarifs
-        : resultatTarifs?.items || resultatTarifs?.data || [];
-
-      setTaxeSelectionnee({
-        ...resultat,
-        versions: tarifs,
-      });
-
+      setMode("details");
       setMessage("Les modifications ont été enregistrées.");
     } catch (error) {
       setErreur(
@@ -318,8 +366,14 @@ export default function Taxes() {
     }
   }
 
+  function ouvrirNouveauTarif() {
+    setNouveauTarif({ montant: "", dateEffet: "" });
+    setErreur("");
+    setMode("nouveauTarif");
+  }
+
   async function ajouterTarif() {
-    if (!selected) return;
+    if (!taxeSelectionnee) return;
 
     if (
       !nouveauTarif.montant ||
@@ -335,7 +389,7 @@ export default function Taxes() {
       setErreur("");
 
       await apiRequest(
-        `http://localhost:3000/api/taxes/${selected.id}/tarifs`,
+        `http://localhost:3000/api/taxes/${taxeSelectionnee.id}/tarifs`,
         {
           method: "POST",
           body: JSON.stringify({
@@ -345,24 +399,10 @@ export default function Taxes() {
         },
       );
 
-      const resultatTarifs = await apiRequest(
-        `http://localhost:3000/api/taxes/${selected.id}/tarifs`,
-      );
+      await chargerDetailTaxe(taxeSelectionnee.id);
 
-      const tarifs = Array.isArray(resultatTarifs)
-        ? resultatTarifs
-        : resultatTarifs?.items || resultatTarifs?.data || [];
-
-      setTaxeSelectionnee({
-        ...selected,
-        versions: tarifs,
-      });
-
-      await chargerTaxes();
-
-      setTarifOuvert(false);
-      setNouveauTarif({ montant: "", dateEffet: "" });
-      setMessage("Le nouveau tarif a été enregistré.");
+      setMode("details");
+      setMessage("Le nouveau tarif a été ajouté.");
     } catch (error) {
       setErreur(
         error instanceof Error ? error.message : "L'ajout du tarif a échoué.",
@@ -372,79 +412,155 @@ export default function Taxes() {
     }
   }
 
-  async function enregistrerActivites() {
-    if (!selected) return;
+  function ouvrirModificationTarif(tarif: Rate) {
+    setTarifSelectionne(tarif);
+    setNouveauTarif({
+      montant: String(tarif.montant),
+      dateEffet: tarif.dateEffet.slice(0, 10),
+    });
+    setErreur("");
+    setMode("modifierTarif");
+  }
+
+  async function modifierTarif() {
+    if (!taxeSelectionnee || !tarifSelectionne) return;
+
+    if (
+      !nouveauTarif.montant ||
+      Number(nouveauTarif.montant) <= 0 ||
+      !nouveauTarif.dateEffet
+    ) {
+      setErreur("Indiquez un montant valide et une date d'effet.");
+      return;
+    }
 
     try {
       setEnregistrement(true);
       setErreur("");
 
-      const anciennesActivites =
-        selected.activites?.map((activite) => activite.id) || [];
-
-      // Ajouter les activités nouvellement sélectionnées.
-      for (const activiteId of activitesSelectionnees) {
-        if (!anciennesActivites.includes(activiteId)) {
-          await apiRequest(
-            `http://localhost:3000/api/taxes/${selected.id}/activites/${activiteId}`,
-            {
-              method: "POST",
-            },
-          );
-        }
-      }
-
-      // Retirer les activités qui ne sont plus sélectionnées.
-      for (const activiteId of anciennesActivites) {
-        if (!activitesSelectionnees.includes(activiteId)) {
-          await apiRequest(
-            `http://localhost:3000/api/taxes/${selected.id}/activites/${activiteId}`,
-            {
-              method: "DELETE",
-            },
-          );
-        }
-      }
-
-      const resultat = await apiRequest(
-        `http://localhost:3000/api/taxes/${selected.id}`,
+      await apiRequest(
+        `http://localhost:3000/api/taxes/${taxeSelectionnee.id}/tarifs/${tarifSelectionne.id}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            montant: Number(nouveauTarif.montant),
+            dateEffet: nouveauTarif.dateEffet,
+          }),
+        },
       );
 
-      const resultatTarifs = await apiRequest(
-        `http://localhost:3000/api/taxes/${selected.id}/tarifs`,
-      );
+      await chargerDetailTaxe(taxeSelectionnee.id);
 
-      const tarifs = Array.isArray(resultatTarifs)
-        ? resultatTarifs
-        : resultatTarifs?.items || resultatTarifs?.data || [];
-
-      setTaxeSelectionnee({
-        ...resultat,
-        versions: tarifs,
-      });
-
-      await chargerTaxes();
-
-      setActivitesOuvertes(false);
-      setMessage("Les activités concernées ont été mises à jour.");
+      setMode("details");
+      setMessage("Le tarif a été modifié.");
     } catch (error) {
       setErreur(
         error instanceof Error
           ? error.message
-          : "La mise à jour des activités a échoué.",
+          : "La modification du tarif a échoué.",
       );
     } finally {
       setEnregistrement(false);
     }
   }
 
-  function changerActivite(activiteId: string) {
-    if (activitesSelectionnees.includes(activiteId)) {
-      setActivitesSelectionnees(
-        activitesSelectionnees.filter((id) => id !== activiteId),
+  async function supprimerTarif(tarif: Rate) {
+    if (!taxeSelectionnee) return;
+
+    const confirmation = window.confirm(
+      "Voulez-vous vraiment supprimer ce tarif ?",
+    );
+
+    if (!confirmation) return;
+
+    try {
+      setEnregistrement(true);
+      setErreur("");
+
+      await apiRequest(
+        `http://localhost:3000/api/taxes/${taxeSelectionnee.id}/tarifs/${tarif.id}`,
+        { method: "DELETE" },
       );
-    } else {
-      setActivitesSelectionnees([...activitesSelectionnees, activiteId]);
+
+      await chargerDetailTaxe(taxeSelectionnee.id);
+      setMessage("Le tarif a été supprimé.");
+    } catch (error) {
+      setErreur(
+        error instanceof Error
+          ? error.message
+          : "La suppression du tarif a échoué.",
+      );
+    } finally {
+      setEnregistrement(false);
+    }
+  }
+
+  function ouvrirActivites() {
+    if (!taxeSelectionnee) return;
+
+    setActivitesSelectionnees(
+      taxeSelectionnee.activites.map((activite) => activite.id),
+    );
+
+    setErreur("");
+    setMode("activites");
+  }
+
+  function changerActivite(activiteId: string) {
+    setActivitesSelectionnees((anciennes) =>
+      anciennes.includes(activiteId)
+        ? anciennes.filter((id) => id !== activiteId)
+        : [...anciennes, activiteId],
+    );
+  }
+
+  async function enregistrerActivites() {
+    if (!taxeSelectionnee) return;
+
+    const anciennesActivites = taxeSelectionnee.activites.map(
+      (activite) => activite.id,
+    );
+
+    const aAjouter = activitesSelectionnees.filter(
+      (activiteId) => !anciennesActivites.includes(activiteId),
+    );
+
+    const aRetirer = anciennesActivites.filter(
+      (activiteId) => !activitesSelectionnees.includes(activiteId),
+    );
+
+    try {
+      setEnregistrement(true);
+      setErreur("");
+
+      for (const activiteId of aAjouter) {
+        await apiRequest(
+          `http://localhost:3000/api/taxes/${taxeSelectionnee.id}/activites/${activiteId}`,
+          { method: "POST" },
+        );
+      }
+
+      for (const activiteId of aRetirer) {
+        await apiRequest(
+          `http://localhost:3000/api/taxes/${taxeSelectionnee.id}/activites/${activiteId}`,
+          { method: "DELETE" },
+        );
+      }
+
+      await chargerDetailTaxe(taxeSelectionnee.id);
+
+      setMode("details");
+      setMessage("Les activités ont été mises à jour.");
+    } catch (error) {
+      setErreur(
+        error instanceof Error
+          ? error.message
+          : "La mise à jour des activités a échoué.",
+      );
+
+      await chargerDetailTaxe(taxeSelectionnee.id);
+    } finally {
+      setEnregistrement(false);
     }
   }
 
@@ -452,608 +568,795 @@ export default function Taxes() {
     return <div className="p-6 text-secondary">Chargement des taxes...</div>;
   }
 
+  const selected = taxeSelectionnee;
+  const afficherListe = !panneauOuvert;
+
   return (
-    <div className="flex min-h-full flex-col bg-page text-ink lg:flex-row">
-      {/* Liste des taxes */}
-      <section
-        className={`w-full px-4 py-5 sm:px-7 lg:block lg:w-[340px] lg:shrink-0 lg:border-r lg:border-border lg:py-8 xl:w-[360px] ${
-          id ? "hidden" : "block"
-        }`}
-      >
-        <div className="mb-4 flex items-center justify-between gap-3 lg:mb-5">
-          <h2 className="text-xl font-bold sm:text-2xl lg:text-lg">
-            Taxes ({taxes.length})
-          </h2>
+    <div className="min-h-full bg-page text-ink">
+      <div className="flex min-h-full flex-col lg:flex-row">
+        {/* LISTE DES TAXES */}
+        <section
+          className={`min-w-0 px-4 py-5 sm:px-7 lg:py-8 ${
+            afficherListe
+              ? "w-full"
+              : "w-full lg:w-[340px] lg:shrink-0 lg:border-r lg:border-border xl:w-[380px]"
+          }`}
+        >
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-bold">Gestion des taxes</h2>
+              <p className="mt-1 text-sm text-secondary">
+                {taxes.length} taxe(s) enregistrée(s)
+              </p>
+            </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setErreur("");
-              setCreationOuverte(true);
-            }}
-            aria-label="Ajouter une taxe"
-            className={`flex size-11 shrink-0 items-center justify-center rounded-lg border border-border text-xl font-semibold hover:bg-card ${focusRing}`}
-          >
-            +
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={ouvrirCreation}
+              className={`min-h-11 rounded-lg bg-brand px-5 py-2.5 font-bold text-white hover:opacity-90 ${focusRing}`}
+            >
+              + Nouvelle taxe
+            </button>
+          </div>
 
-        {erreur && (
-          <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-rejected">
-            {erreur}
-          </p>
-        )}
+          {erreur && afficherListe && (
+            <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-rejected">
+              {erreur}
+            </p>
+          )}
 
-        {message && (
-          <p className="mb-4 rounded-lg bg-card p-3 text-sm text-brand">
-            {message}
-          </p>
-        )}
+          {taxes.length === 0 ? (
+            <div className="rounded-xl border border-border bg-surface p-8 text-center">
+              <p className="font-semibold">Aucune taxe enregistrée.</p>
+              <p className="mt-2 text-sm text-secondary">
+                Commencez par créer une nouvelle taxe.
+              </p>
+            </div>
+          ) : (
+            <div
+              className={
+                afficherListe
+                  ? "grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+                  : "flex flex-col gap-3"
+              }
+            >
+              {taxes.map((taxe) => {
+                const active = selected?.id === taxe.id;
+                const tarif = getCurrentRate(taxe);
 
-        {taxes.length === 0 ? (
-          <p className="text-sm text-secondary">Aucune taxe enregistrée.</p>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {taxes.map((tax) => {
-              const active = selected?.id === tax.id;
-              const rate = getCurrentRate(tax);
+                return (
+                  <button
+                    type="button"
+                    key={taxe.id}
+                    onClick={async () => {
+                      setErreur("");
+                      setMessage("");
+                      navigate(`/taxes/${taxe.id}`);
+                      setMode("details");
 
-              return (
-                <li key={tax.id}>
-                  <Link
-                    to={`/taxes/${tax.id}`}
-                    aria-current={active ? "page" : undefined}
-                    className={`block min-h-14 rounded-xl border px-4 py-3.5 transition-colors ${focusRing} ${
+                      try {
+                        await chargerDetailTaxe(taxe.id);
+                      } catch (error) {
+                        setErreur(
+                          error instanceof Error
+                            ? error.message
+                            : "Impossible de charger cette taxe.",
+                        );
+                      }
+                    }}
+                    className={`w-full rounded-xl border p-4 text-left transition-colors ${focusRing} ${
                       active
                         ? "border-brand bg-card"
                         : "border-border bg-surface hover:border-brand"
                     }`}
                   >
-                    <span className="block text-[17px] font-bold">
-                      {tax.libelle}
-                    </span>
-
-                    <span className="mt-1 block text-sm text-secondary">
-                      {tax.periodicite}
-                      {rate ? ` · ${formatAmount(rate.montant)}` : ""}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      {/* Détail de la taxe */}
-      <section
-        className={`min-w-0 flex-1 px-4 py-5 sm:px-7 lg:block lg:py-8 ${
-          id ? "block" : "hidden"
-        }`}
-      >
-        {selected ? (
-          <>
-            <Link
-              to="/taxes"
-              className={`-ml-2 mb-3 flex min-h-11 w-fit items-center gap-1 rounded-lg px-2 font-semibold text-brand hover:bg-card lg:hidden ${focusRing}`}
-            >
-              <span aria-hidden="true">‹</span>
-              Retour aux taxes
-            </Link>
-
-            <header className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <div>
-                <p className="mb-1 text-sm text-secondary">{selected.code}</p>
-                <h2 className="text-2xl font-bold leading-tight sm:text-[28px]">
-                  {selected.libelle}
-                </h2>
-              </div>
-
-              <span
-                className={`shrink-0 rounded-full px-3 py-1 text-sm font-bold ${
-                  selected.active
-                    ? "bg-card text-brand"
-                    : "bg-menu text-secondary"
-                }`}
-              >
-                {selected.active ? "Active" : "Inactive"}
-              </span>
-            </header>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="periodicity" className={labelClass}>
-                  Périodicité
-                </label>
-
-                <select
-                  id="periodicity"
-                  value={modifications.periodicite}
-                  onChange={(event) =>
-                    setModifications({
-                      ...modifications,
-                      periodicite: event.target.value as Periodicity,
-                    })
-                  }
-                  onBlur={modifierTaxe}
-                  className={inputClass}
-                >
-                  {PERIODICITIES.map((periodicity) => (
-                    <option key={periodicity.value} value={periodicity.value}>
-                      {periodicity.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="due-date" className={labelClass}>
-                  Jour d'échéance
-                </label>
-
-                <input
-                  id="due-date"
-                  type="number"
-                  min="1"
-                  max="28"
-                  value={modifications.jourEcheance}
-                  onChange={(event) =>
-                    setModifications({
-                      ...modifications,
-                      jourEcheance: event.target.value,
-                    })
-                  }
-                  onBlur={modifierTaxe}
-                  className={inputClass}
-                />
-              </div>
-            </div>
-
-            <div className="mt-4">
-              <label htmlFor="legal-basis" className={labelClass}>
-                Base légale
-              </label>
-
-              <input
-                id="legal-basis"
-                type="text"
-                value={modifications.baseLegale}
-                onChange={(event) =>
-                  setModifications({
-                    ...modifications,
-                    baseLegale: event.target.value,
-                  })
-                }
-                onBlur={modifierTaxe}
-                className={inputClass}
-              />
-            </div>
-
-            {/* Activités concernées */}
-            <div className="mt-5">
-              <p className="mb-2 text-sm text-secondary">
-                Activités concernées
-              </p>
-
-              <ul className="flex flex-wrap items-center gap-2">
-                {(selected.activites || []).map((activite) => (
-                  <li
-                    key={activite.id}
-                    className="rounded-full bg-card px-3.5 py-1.5 text-sm font-bold text-brand"
-                  >
-                    {activite.libelle}
-                  </li>
-                ))}
-
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActivitesSelectionnees(
-                        selected.activites?.map((activite) => activite.id) ||
-                          [],
-                      );
-                      setActivitesOuvertes(true);
-                    }}
-                    className={`min-h-11 rounded-full bg-menu px-3.5 py-1.5 text-sm font-semibold hover:bg-border sm:min-h-9 ${focusRing}`}
-                  >
-                    + ajouter
-                  </button>
-                </li>
-              </ul>
-            </div>
-
-            {/* Historique des tarifs */}
-            <div className="mb-3 mt-7 flex items-center justify-between gap-3">
-              <h3 className="text-lg font-bold">Historique des tarifs</h3>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setErreur("");
-                  setTarifOuvert(true);
-                }}
-                className={`min-h-12 rounded-lg bg-brand px-5 py-2.5 text-base font-bold text-white transition-colors hover:opacity-90 ${focusRing}`}
-              >
-                Nouveau tarif
-              </button>
-            </div>
-
-            <div
-              role="table"
-              aria-label="Historique des tarifs"
-              className="text-base"
-            >
-              <div
-                role="row"
-                className="hidden grid-cols-[1.1fr_1fr_1fr] gap-x-4 rounded-t-lg bg-menu px-3 py-3 text-sm font-semibold text-secondary sm:grid"
-              >
-                <span role="columnheader">Date d'effet</span>
-                <span role="columnheader" className="text-right">
-                  Montant
-                </span>
-                <span role="columnheader">Créé par</span>
-              </div>
-
-              {(selected.versions || [])
-                .slice()
-                .sort(
-                  (a, b) =>
-                    new Date(b.dateEffet).getTime() -
-                    new Date(a.dateEffet).getTime(),
-                )
-                .map((rate, index) => {
-                  const current = index === 0;
-
-                  return (
-                    <div
-                      key={rate.id}
-                      role="row"
-                      className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 border-b border-border px-3 py-3.5 sm:grid-cols-[1.1fr_1fr_1fr]"
-                    >
-                      <span
-                        role="cell"
-                        className="font-semibold sm:font-normal"
-                      >
-                        {formatDate(rate.dateEffet)}
-                      </span>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-secondary">
+                          {taxe.code}
+                        </p>
+                        <h3 className="mt-1 text-lg font-bold">
+                          {taxe.libelle}
+                        </h3>
+                      </div>
 
                       <span
-                        role="cell"
-                        className="text-right font-semibold sm:font-normal"
+                        className={`rounded-full px-3 py-1 text-xs font-bold ${
+                          taxe.active
+                            ? "bg-card text-brand"
+                            : "bg-menu text-secondary"
+                        }`}
                       >
-                        {formatAmount(rate.montant)} FCFA
-                      </span>
-
-                      <span
-                        role="cell"
-                        className="text-sm text-secondary sm:text-base"
-                      >
-                        {rate.creePar || "Non renseigné"}
-                      </span>
-
-                      <span className="col-span-2 sm:hidden">
-                        <span
-                          className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${
-                            current
-                              ? "bg-card text-brand"
-                              : "bg-menu text-secondary"
-                          }`}
-                        >
-                          {current ? "En vigueur" : "Ancien"}
-                        </span>
+                        {taxe.active ? "Active" : "Inactive"}
                       </span>
                     </div>
-                  );
-                })}
-            </div>
 
-            <p className="mt-5 text-sm leading-relaxed text-secondary">
-              Un tarif déjà utilisé ne peut plus être modifié. Pour changer un
-              montant, créez un nouveau tarif avec sa date d'effet.
-            </p>
-          </>
-        ) : (
-          <div>
-            <Link
-              to="/taxes"
-              className={`-ml-2 mb-3 flex min-h-11 w-fit items-center rounded-lg px-2 font-semibold text-brand hover:bg-card lg:hidden ${focusRing}`}
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-secondary">
+                      <span>{taxe.periodicite}</span>
+                      <span>
+                        {tarif
+                          ? `${formatAmount(tarif.montant)} FCFA`
+                          : "Aucun tarif"}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* PANNEAU DE DROITE */}
+        {panneauOuvert && (
+          <section className="min-w-0 flex-1 px-4 py-5 sm:px-7 lg:py-8">
+            <button
+              type="button"
+              onClick={retourListe}
+              className={`mb-5 min-h-10 rounded-lg px-3 font-semibold text-brand hover:bg-card ${focusRing}`}
             >
-              Retour aux taxes
-            </Link>
+              ← Retour à la liste
+            </button>
 
-            <p className="text-secondary">
-              {id
-                ? "Chargement des informations de la taxe..."
-                : "Sélectionnez une taxe dans la liste."}
-            </p>
-          </div>
-        )}
-      </section>
-
-      {/* Fenêtre de création d'une taxe */}
-      {creationOuverte && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-xl">
-            <div className="mb-5 flex items-center justify-between">
-              <h3 className="text-xl font-bold">Nouvelle taxe</h3>
-
-              <button
-                type="button"
-                onClick={() => setCreationOuverte(false)}
-                className="text-2xl text-secondary"
-                aria-label="Fermer"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label className={labelClass} htmlFor="tax-code">
-                  Code
-                </label>
-                <input
-                  id="tax-code"
-                  value={nouvelleTaxe.code}
-                  onChange={(event) =>
-                    setNouvelleTaxe({
-                      ...nouvelleTaxe,
-                      code: event.target.value,
-                    })
-                  }
-                  className={inputClass}
-                />
-              </div>
-
-              <div>
-                <label className={labelClass} htmlFor="tax-name">
-                  Libellé
-                </label>
-                <input
-                  id="tax-name"
-                  value={nouvelleTaxe.libelle}
-                  onChange={(event) =>
-                    setNouvelleTaxe({
-                      ...nouvelleTaxe,
-                      libelle: event.target.value,
-                    })
-                  }
-                  className={inputClass}
-                />
-              </div>
-
-              <div>
-                <label className={labelClass} htmlFor="tax-legal">
-                  Base légale
-                </label>
-                <input
-                  id="tax-legal"
-                  value={nouvelleTaxe.baseLegale}
-                  onChange={(event) =>
-                    setNouvelleTaxe({
-                      ...nouvelleTaxe,
-                      baseLegale: event.target.value,
-                    })
-                  }
-                  className={inputClass}
-                />
-              </div>
-
-              <div>
-                <label className={labelClass} htmlFor="tax-periodicity">
-                  Périodicité
-                </label>
-                <select
-                  id="tax-periodicity"
-                  value={nouvelleTaxe.periodicite}
-                  onChange={(event) =>
-                    setNouvelleTaxe({
-                      ...nouvelleTaxe,
-                      periodicite: event.target.value as Periodicity,
-                    })
-                  }
-                  className={inputClass}
-                >
-                  {PERIODICITIES.map((periodicity) => (
-                    <option key={periodicity.value} value={periodicity.value}>
-                      {periodicity.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className={labelClass} htmlFor="tax-due-date">
-                  Jour d'échéance (1 à 28)
-                </label>
-                <input
-                  id="tax-due-date"
-                  type="number"
-                  min="1"
-                  max="28"
-                  value={nouvelleTaxe.jourEcheance}
-                  onChange={(event) =>
-                    setNouvelleTaxe({
-                      ...nouvelleTaxe,
-                      jourEcheance: event.target.value,
-                    })
-                  }
-                  className={inputClass}
-                />
-              </div>
-            </div>
-
-            {erreur && <p className="mt-4 text-sm text-rejected">{erreur}</p>}
-
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setCreationOuverte(false)}
-                className="min-h-11 rounded-lg border border-border px-4 font-semibold"
-              >
-                Annuler
-              </button>
-
-              <button
-                type="button"
-                disabled={enregistrement}
-                onClick={creerTaxe}
-                className="min-h-11 rounded-lg bg-brand px-5 font-bold text-white disabled:opacity-50"
-              >
-                {enregistrement ? "Enregistrement..." : "Créer la taxe"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Fenêtre de création d'un tarif */}
-      {tarifOuvert && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-xl">
-            <div className="mb-5 flex items-center justify-between">
-              <h3 className="text-xl font-bold">Nouveau tarif</h3>
-
-              <button
-                type="button"
-                onClick={() => setTarifOuvert(false)}
-                className="text-2xl text-secondary"
-                aria-label="Fermer"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label className={labelClass} htmlFor="rate-amount">
-                  Montant (FCFA)
-                </label>
-                <input
-                  id="rate-amount"
-                  type="number"
-                  min="1"
-                  value={nouveauTarif.montant}
-                  onChange={(event) =>
-                    setNouveauTarif({
-                      ...nouveauTarif,
-                      montant: event.target.value,
-                    })
-                  }
-                  className={inputClass}
-                />
-              </div>
-
-              <div>
-                <label className={labelClass} htmlFor="rate-date">
-                  Date d'effet
-                </label>
-                <input
-                  id="rate-date"
-                  type="date"
-                  value={nouveauTarif.dateEffet}
-                  onChange={(event) =>
-                    setNouveauTarif({
-                      ...nouveauTarif,
-                      dateEffet: event.target.value,
-                    })
-                  }
-                  className={inputClass}
-                />
-              </div>
-            </div>
-
-            {erreur && <p className="mt-4 text-sm text-rejected">{erreur}</p>}
-
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setTarifOuvert(false)}
-                className="min-h-11 rounded-lg border border-border px-4 font-semibold"
-              >
-                Annuler
-              </button>
-
-              <button
-                type="button"
-                disabled={enregistrement}
-                onClick={ajouterTarif}
-                className="min-h-11 rounded-lg bg-brand px-5 font-bold text-white disabled:opacity-50"
-              >
-                {enregistrement ? "Enregistrement..." : "Enregistrer"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Fenêtre de sélection des activités */}
-      {activitesOuvertes && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-xl">
-            <div className="mb-5 flex items-center justify-between">
-              <h3 className="text-xl font-bold">Activités concernées</h3>
-
-              <button
-                type="button"
-                onClick={() => setActivitesOuvertes(false)}
-                className="text-2xl text-secondary"
-                aria-label="Fermer"
-              >
-                ×
-              </button>
-            </div>
-
-            {activites.length === 0 ? (
-              <p className="text-sm text-secondary">
-                Aucune activité disponible.
+            {erreur && (
+              <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-rejected">
+                {erreur}
               </p>
-            ) : (
-              <div className="max-h-72 space-y-3 overflow-y-auto">
-                {activites
-                  .filter((activite) => activite.active)
-                  .map((activite) => (
-                    <label
-                      key={activite.id}
-                      className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={activitesSelectionnees.includes(activite.id)}
-                        onChange={() => changerActivite(activite.id)}
-                        className="size-4 accent-brand"
-                      />
+            )}
 
-                      <span className="font-medium">{activite.libelle}</span>
+            {message && (
+              <p className="mb-4 rounded-lg bg-card p-3 text-sm font-medium text-brand">
+                {message}
+              </p>
+            )}
+
+            {/* CRÉATION D'UNE TAXE */}
+            {mode === "creation" && (
+              <div>
+                <h2 className="mb-2 text-2xl font-bold">Nouvelle taxe</h2>
+                <p className="mb-6 text-sm text-secondary">
+                  Renseignez les informations de la nouvelle taxe.
+                </p>
+
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <div>
+                    <label className={labelClass} htmlFor="new-code">
+                      Code
                     </label>
-                  ))}
+                    <input
+                      id="new-code"
+                      className={inputClass}
+                      value={nouvelleTaxe.code}
+                      onChange={(e) =>
+                        setNouvelleTaxe({
+                          ...nouvelleTaxe,
+                          code: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div>
+                    <label className={labelClass} htmlFor="new-name">
+                      Libellé
+                    </label>
+                    <input
+                      id="new-name"
+                      className={inputClass}
+                      value={nouvelleTaxe.libelle}
+                      onChange={(e) =>
+                        setNouvelleTaxe({
+                          ...nouvelleTaxe,
+                          libelle: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div>
+                    <label className={labelClass} htmlFor="new-periodicity">
+                      Périodicité
+                    </label>
+                    <select
+                      id="new-periodicity"
+                      className={inputClass}
+                      value={nouvelleTaxe.periodicite}
+                      onChange={(e) =>
+                        setNouvelleTaxe({
+                          ...nouvelleTaxe,
+                          periodicite: e.target.value as Periodicity,
+                        })
+                      }
+                    >
+                      {PERIODICITIES.map((periodicity) => (
+                        <option
+                          key={periodicity.value}
+                          value={periodicity.value}
+                        >
+                          {periodicity.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className={labelClass} htmlFor="new-due-date">
+                      Jour d'échéance (1 à 28)
+                    </label>
+                    <input
+                      id="new-due-date"
+                      type="number"
+                      min="1"
+                      max="28"
+                      className={inputClass}
+                      value={nouvelleTaxe.jourEcheance}
+                      onChange={(e) =>
+                        setNouvelleTaxe({
+                          ...nouvelleTaxe,
+                          jourEcheance: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className={labelClass} htmlFor="new-legal">
+                      Base légale
+                    </label>
+                    <textarea
+                      id="new-legal"
+                      rows={4}
+                      className="w-full rounded-lg border border-border bg-surface p-4 text-base text-ink focus:outline-2 focus:outline-brand"
+                      value={nouvelleTaxe.baseLegale}
+                      onChange={(e) =>
+                        setNouvelleTaxe({
+                          ...nouvelleTaxe,
+                          baseLegale: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-7 flex flex-wrap justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={retourListe}
+                    className="min-h-11 rounded-lg border border-border px-5 font-semibold"
+                  >
+                    Annuler
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={enregistrement}
+                    onClick={creerTaxe}
+                    className="min-h-11 rounded-lg bg-brand px-5 font-bold text-white disabled:opacity-50"
+                  >
+                    {enregistrement ? "Enregistrement..." : "Créer la taxe"}
+                  </button>
+                </div>
               </div>
             )}
 
-            {erreur && <p className="mt-4 text-sm text-rejected">{erreur}</p>}
+            {/* MODIFICATION D'UNE TAXE */}
+            {mode === "modification" && selected && (
+              <div>
+                <h2 className="mb-2 text-2xl font-bold">Modifier la taxe</h2>
+                <p className="mb-6 text-sm text-secondary">
+                  Modifiez les informations de {selected.libelle}.
+                </p>
 
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setActivitesOuvertes(false)}
-                className="min-h-11 rounded-lg border border-border px-4 font-semibold"
-              >
-                Annuler
-              </button>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <div>
+                    <label className={labelClass} htmlFor="edit-code">
+                      Code
+                    </label>
+                    <input
+                      id="edit-code"
+                      className={inputClass}
+                      value={modifications.code}
+                      onChange={(e) =>
+                        setModifications({
+                          ...modifications,
+                          code: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
 
-              <button
-                type="button"
-                disabled={enregistrement}
-                onClick={enregistrerActivites}
-                className="min-h-11 rounded-lg bg-brand px-5 font-bold text-white disabled:opacity-50"
-              >
-                {enregistrement ? "Enregistrement..." : "Enregistrer"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+                  <div>
+                    <label className={labelClass} htmlFor="edit-name">
+                      Libellé
+                    </label>
+                    <input
+                      id="edit-name"
+                      className={inputClass}
+                      value={modifications.libelle}
+                      onChange={(e) =>
+                        setModifications({
+                          ...modifications,
+                          libelle: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div>
+                    <label className={labelClass} htmlFor="edit-periodicity">
+                      Périodicité
+                    </label>
+                    <select
+                      id="edit-periodicity"
+                      className={inputClass}
+                      value={modifications.periodicite}
+                      onChange={(e) =>
+                        setModifications({
+                          ...modifications,
+                          periodicite: e.target.value as Periodicity,
+                        })
+                      }
+                    >
+                      {PERIODICITIES.map((periodicity) => (
+                        <option
+                          key={periodicity.value}
+                          value={periodicity.value}
+                        >
+                          {periodicity.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className={labelClass} htmlFor="edit-due-date">
+                      Jour d'échéance
+                    </label>
+                    <input
+                      id="edit-due-date"
+                      type="number"
+                      min="1"
+                      max="28"
+                      className={inputClass}
+                      value={modifications.jourEcheance}
+                      onChange={(e) =>
+                        setModifications({
+                          ...modifications,
+                          jourEcheance: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className={labelClass} htmlFor="edit-legal">
+                      Base légale
+                    </label>
+                    <textarea
+                      id="edit-legal"
+                      rows={4}
+                      className="w-full rounded-lg border border-border bg-surface p-4 text-base text-ink focus:outline-2 focus:outline-brand"
+                      value={modifications.baseLegale}
+                      onChange={(e) =>
+                        setModifications({
+                          ...modifications,
+                          baseLegale: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-7 flex flex-wrap justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={retourDetails}
+                    className="min-h-11 rounded-lg border border-border px-5 font-semibold"
+                  >
+                    Annuler
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={enregistrement}
+                    onClick={modifierTaxe}
+                    className="min-h-11 rounded-lg bg-brand px-5 font-bold text-white disabled:opacity-50"
+                  >
+                    {enregistrement ? "Enregistrement..." : "Enregistrer"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* AJOUT D'UN TARIF */}
+            {mode === "nouveauTarif" && selected && (
+              <div>
+                <h2 className="mb-2 text-2xl font-bold">Nouveau tarif</h2>
+                <p className="mb-6 text-sm text-secondary">
+                  Taxe : {selected.libelle}
+                </p>
+
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <div>
+                    <label className={labelClass} htmlFor="rate-amount">
+                      Montant (FCFA)
+                    </label>
+                    <input
+                      id="rate-amount"
+                      type="number"
+                      min="1"
+                      className={inputClass}
+                      value={nouveauTarif.montant}
+                      onChange={(e) =>
+                        setNouveauTarif({
+                          ...nouveauTarif,
+                          montant: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div>
+                    <label className={labelClass} htmlFor="rate-date">
+                      Date d'effet
+                    </label>
+                    <input
+                      id="rate-date"
+                      type="date"
+                      className={inputClass}
+                      value={nouveauTarif.dateEffet}
+                      onChange={(e) =>
+                        setNouveauTarif({
+                          ...nouveauTarif,
+                          dateEffet: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-7 flex justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={retourDetails}
+                    className="min-h-11 rounded-lg border border-border px-5 font-semibold"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="button"
+                    disabled={enregistrement}
+                    onClick={ajouterTarif}
+                    className="min-h-11 rounded-lg bg-brand px-5 font-bold text-white disabled:opacity-50"
+                  >
+                    {enregistrement ? "Enregistrement..." : "Ajouter le tarif"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* MODIFICATION D'UN TARIF */}
+            {mode === "modifierTarif" && selected && tarifSelectionne && (
+              <div>
+                <h2 className="mb-2 text-2xl font-bold">Modifier le tarif</h2>
+                <p className="mb-6 text-sm text-secondary">
+                  Taxe : {selected.libelle}
+                </p>
+
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <div>
+                    <label className={labelClass} htmlFor="edit-rate-amount">
+                      Montant (FCFA)
+                    </label>
+                    <input
+                      id="edit-rate-amount"
+                      type="number"
+                      min="1"
+                      className={inputClass}
+                      value={nouveauTarif.montant}
+                      onChange={(e) =>
+                        setNouveauTarif({
+                          ...nouveauTarif,
+                          montant: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div>
+                    <label className={labelClass} htmlFor="edit-rate-date">
+                      Date d'effet
+                    </label>
+                    <input
+                      id="edit-rate-date"
+                      type="date"
+                      className={inputClass}
+                      value={nouveauTarif.dateEffet}
+                      onChange={(e) =>
+                        setNouveauTarif({
+                          ...nouveauTarif,
+                          dateEffet: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-7 flex justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={retourDetails}
+                    className="min-h-11 rounded-lg border border-border px-5 font-semibold"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="button"
+                    disabled={enregistrement}
+                    onClick={modifierTarif}
+                    className="min-h-11 rounded-lg bg-brand px-5 font-bold text-white disabled:opacity-50"
+                  >
+                    {enregistrement ? "Enregistrement..." : "Enregistrer"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* GESTION DES ACTIVITÉS */}
+            {mode === "activites" && selected && (
+              <div>
+                <h2 className="mb-2 text-2xl font-bold">
+                  Activités concernées
+                </h2>
+                <p className="mb-6 text-sm text-secondary">
+                  Sélectionnez les activités associées à {selected.libelle}.
+                </p>
+
+                {activites.filter((activite) => activite.active).length ===
+                0 ? (
+                  <p className="text-sm text-secondary">
+                    Aucune activité active disponible.
+                  </p>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {activites
+                      .filter((activite) => activite.active)
+                      .map((activite) => (
+                        <label
+                          key={activite.id}
+                          className="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-surface p-4"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={activitesSelectionnees.includes(
+                              activite.id,
+                            )}
+                            onChange={() => changerActivite(activite.id)}
+                            className="size-4 accent-brand"
+                          />
+                          <span>
+                            <span className="block font-semibold">
+                              {activite.libelle}
+                            </span>
+                            <span className="text-xs text-secondary">
+                              {activite.code}
+                            </span>
+                          </span>
+                        </label>
+                      ))}
+                  </div>
+                )}
+
+                <div className="mt-7 flex justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={retourDetails}
+                    className="min-h-11 rounded-lg border border-border px-5 font-semibold"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="button"
+                    disabled={enregistrement}
+                    onClick={enregistrerActivites}
+                    className="min-h-11 rounded-lg bg-brand px-5 font-bold text-white disabled:opacity-50"
+                  >
+                    {enregistrement ? "Enregistrement..." : "Enregistrer"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* CONSULTATION D'UNE TAXE */}
+            {mode === "details" && selected && (
+              <div>
+                <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-semibold text-secondary">
+                      {selected.code}
+                    </p>
+                    <h2 className="mt-1 text-2xl font-bold sm:text-3xl">
+                      {selected.libelle}
+                    </h2>
+                    <span
+                      className={`mt-3 inline-block rounded-full px-3 py-1 text-sm font-bold ${
+                        selected.active
+                          ? "bg-card text-brand"
+                          : "bg-menu text-secondary"
+                      }`}
+                    >
+                      {selected.active ? "Active" : "Inactive"}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={ouvrirModification}
+                    className={`min-h-11 rounded-lg bg-brand px-5 font-bold text-white hover:opacity-90 ${focusRing}`}
+                  >
+                    Modifier
+                  </button>
+                </div>
+
+                <div className="rounded-xl border border-border bg-surface p-5">
+                  <h3 className="mb-4 text-lg font-bold">
+                    Informations générales
+                  </h3>
+
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div>
+                      <p className="text-sm text-secondary">Périodicité</p>
+                      <p className="mt-1 font-semibold">
+                        {selected.periodicite}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-sm text-secondary">Jour d'échéance</p>
+                      <p className="mt-1 font-semibold">
+                        {selected.jourEcheance}
+                      </p>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <p className="text-sm text-secondary">Base légale</p>
+                      <p className="mt-1 whitespace-pre-wrap font-medium">
+                        {selected.baseLegale || "Non renseignée"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* ACTIVITÉS */}
+                <div className="mt-7">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="text-lg font-bold">Activités concernées</h3>
+                    <button
+                      type="button"
+                      onClick={ouvrirActivites}
+                      className={`min-h-10 rounded-lg border border-border px-4 font-semibold hover:bg-card ${focusRing}`}
+                    >
+                      Gérer les activités
+                    </button>
+                  </div>
+
+                  {selected.activites.length === 0 ? (
+                    <p className="text-sm text-secondary">
+                      Aucune activité associée à cette taxe.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {selected.activites.map((activite) => (
+                        <span
+                          key={activite.id}
+                          className="rounded-full bg-card px-4 py-2 text-sm font-semibold text-brand"
+                        >
+                          {activite.libelle}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* TARIFS */}
+                <div className="mt-8">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="text-lg font-bold">Historique des tarifs</h3>
+                    <button
+                      type="button"
+                      onClick={ouvrirNouveauTarif}
+                      className={`min-h-11 rounded-lg bg-brand px-5 font-bold text-white hover:opacity-90 ${focusRing}`}
+                    >
+                      + Nouveau tarif
+                    </button>
+                  </div>
+
+                  {selected.versions.length === 0 ? (
+                    <p className="rounded-lg border border-border bg-surface p-4 text-sm text-secondary">
+                      Aucun tarif enregistré pour cette taxe.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+                      <table className="w-full min-w-[620px] text-left text-sm">
+                        <thead className="bg-menu text-secondary">
+                          <tr>
+                            <th className="px-4 py-3 font-semibold">
+                              Date d'effet
+                            </th>
+                            <th className="px-4 py-3 text-right font-semibold">
+                              Montant
+                            </th>
+                            <th className="px-4 py-3 font-semibold">
+                              Créé par
+                            </th>
+                            <th className="px-4 py-3 font-semibold">Actions</th>
+                          </tr>
+                        </thead>
+
+                        <tbody>
+                          {[...selected.versions]
+                            .sort(
+                              (a, b) =>
+                                new Date(b.dateEffet).getTime() -
+                                new Date(a.dateEffet).getTime(),
+                            )
+                            .map((tarif, index) => (
+                              <tr
+                                key={tarif.id}
+                                className="border-t border-border"
+                              >
+                                <td className="px-4 py-3">
+                                  {formatDate(tarif.dateEffet)}
+                                  {index === 0 && (
+                                    <span className="ml-2 rounded-full bg-card px-2 py-1 text-xs font-bold text-brand">
+                                      En vigueur
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3 text-right font-semibold">
+                                  {formatAmount(tarif.montant)} FCFA
+                                </td>
+                                <td className="px-4 py-3 text-secondary">
+                                  {tarif.creePar || "Non renseigné"}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div className="flex gap-3">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        ouvrirModificationTarif(tarif)
+                                      }
+                                      className="font-semibold text-brand hover:underline"
+                                    >
+                                      Modifier
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={enregistrement}
+                                      onClick={() => supprimerTarif(tarif)}
+                                      className="font-semibold text-rejected hover:underline"
+                                    >
+                                      Supprimer
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {!selected && mode === "details" && (
+              <p className="text-secondary">
+                Sélectionnez une taxe dans la liste.
+              </p>
+            )}
+          </section>
+        )}
+      </div>
     </div>
   );
 }
