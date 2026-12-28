@@ -21,13 +21,7 @@ export class AuthController {
   @Public()
   @Post('register')
   async register(@Body() dto: RegisterDto) {
-    console.log('Register DTO:', dto);
-    return this.authService.register(
-      dto.email,
-      dto.password,
-      dto.firstName,
-      dto.lastName,
-    );
+    return this.authService.register(dto);
   }
 
   @Public()

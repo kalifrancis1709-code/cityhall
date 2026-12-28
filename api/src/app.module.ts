@@ -9,6 +9,10 @@ import { AuthModule } from './auth/auth.module';
 import { TaxesModule } from './taxes/taxes.module';
 import { EncaissementsModule } from './encaissements/encaissements.module';
 import { QuittancesModule } from './quittances/quittances.module';
+import { ZoneModule } from './zone/zone.module';
+import { ActivitiesModule } from './activities/activities.module';
+import { ContribuableModule } from './contribuables/contribuable.module';
+import { ActivitesModule } from './activites/activites.module';
 
 @Module({
   imports: [
@@ -31,15 +35,16 @@ import { QuittancesModule } from './quittances/quittances.module';
         synchronize: true,
       }),
     }),
-    ConfigModule.forRoot({
-      isGlobal: true,
-    }),
     AuthModule,
     UsersModule,
     PostsModule,
     TaxesModule,
     EncaissementsModule,
     QuittancesModule,
+    ZoneModule,
+    ActivitiesModule,
+    ContribuableModule,
+    ActivitesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

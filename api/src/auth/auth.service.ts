@@ -7,11 +7,15 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomUUID } from 'crypto';
-import { User } from '../users/entities/user.entity';
 import { Repository } from 'typeorm';
-import { Session } from '../sessions/entities/session.entity';
 import * as argon2 from 'argon2';
+
+import { User } from '../users/entities/user.entity';
+import { Session } from '../sessions/entities/session.entity';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { RegisterDto } from './dto/register.dto';
+
+type SessionMeta = { ipAddress?: string; userAgent?: string };
 
 @Injectable()
 export class AuthService {
@@ -26,52 +30,7 @@ export class AuthService {
     private readonly configService: ConfigService,
   ) {}
 
-  async register(
-    email: string,
-    password: string,
-    firstName: string,
-    lastName: string,
-  ) {
-    const existingUser = await this.userRepository.findOne({
-      where: { email },
-    });
-
-    if (existingUser) {
-      throw new ConflictException('Existing email !');
-    }
-
-    const hashedPassword = await argon2.hash(password);
-
-    const user = this.userRepository.create({
-      email,
-      password: hashedPassword,
-      firstName,
-      lastName,
-      role: 'admin | user',
-    });
-
-    await this.userRepository.save(user);
-
-    const sessionId = randomUUID();
-    const accessToken = this.generateAccessToken(user, sessionId);
-
-    return {
-      accessToken,
-      user: {
-        id: user.id,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        email: user.email,
-        role: user.role,
-      },
-    };
-  }
-
-  async login(
-    email: string,
-    password: string,
-    deviceInfo?: { ipAddress?: string; userAgent?: string },
-  ) {
+  async login(email: string, password: string, meta?: SessionMeta) {
     const user = await this.userRepository.findOne({
       where: { email },
       select: {
@@ -84,42 +43,16 @@ export class AuthService {
       },
     });
 
-    if (!user) {
-      throw new UnauthorizedException('Invalid id');
+    // Même message dans les deux cas : on ne révèle pas si l'email existe
+    if (!user || !(await argon2.verify(user.password, password))) {
+      throw new UnauthorizedException('Email ou mot de passe incorrect');
     }
 
-    const passwordValid = await argon2.verify(user.password, password);
-
-    if (!passwordValid) {
-      throw new UnauthorizedException('Invalid password');
-    }
-
-    const sessionId = randomUUID();
-
-    const accessToken = this.generateAccessToken(user, sessionId);
-    const refreshToken = this.generateRefreshToken(user, sessionId);
-
-    const expiresIn = this.configService.getOrThrow<string>(
-      'JWT_REFRESH_EXPIRES_IN',
-    );
-
-    const session = this.sessionRepository.create({
-      tokenHash: this.hashRefreshToken(refreshToken),
-      user,
-
-      expiresAt: new Date(Date.now() + this.parseDuration(expiresIn)),
-      isActive: true,
-
-      ipAddress: deviceInfo?.ipAddress,
-      userAgent: deviceInfo?.userAgent,
-    });
-
-    await this.sessionRepository.save(session);
+    const tokens = await this.openSession(user, meta);
 
     return {
-      message: 'Connexion reussi avec succès',
-      accessToken,
-      refreshToken,
+      message: 'Connexion réussie',
+      ...tokens,
       user: {
         id: user.id,
         firstName: user.firstName,
@@ -130,74 +63,73 @@ export class AuthService {
     };
   }
 
+  async register(dto: RegisterDto) {
+    const existing = await this.userRepository.findOne({
+      where: { email: dto.email },
+    });
+    if (existing) {
+      throw new ConflictException('Un compte existe déjà avec cet email');
+    }
+
+    const user = this.userRepository.create({
+      firstName: dto.firstName,
+      lastName: dto.lastName,
+      email: dto.email,
+      password: await argon2.hash(dto.password, { type: argon2.argon2id }),
+      // le rôle vient du défaut de l'entité, jamais du DTO
+    });
+    const saved = await this.userRepository.save(user);
+
+    return {
+      id: saved.id,
+      firstName: saved.firstName,
+      lastName: saved.lastName,
+      email: saved.email,
+      role: saved.role,
+    };
+  }
+
   async refresh(refreshToken: string) {
-    const secret = this.configService.getOrThrow<string>('JWT_REFRESH_SECRET');
-
-    let payload: any;
-
+    let payload: { sub: string; sid: string };
     try {
       payload = await this.jwtService.verifyAsync(refreshToken, {
-        secret,
+        secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
       });
     } catch {
-      throw new UnauthorizedException('Refresh token invalide ou expiré');
+      throw new UnauthorizedException('Session expirée');
     }
 
-    if (!payload.sub || !payload.sid || !payload.jti) {
-      throw new UnauthorizedException('Token incomplet');
-    }
-
+    // tokenHash est en select:false, il faut le demander explicitement
     const session = await this.sessionRepository
-      .createQueryBuilder('session')
-      .addSelect('session.tokenHash')
-      .leftJoinAndSelect('session.user', 'user')
-      .where('session.id = :sid', { sid: payload.sid })
-      .andWhere('session.isActive = :active', { active: true })
-      .andWhere('session.expiresAt > :now', { now: new Date() })
+      .createQueryBuilder('s')
+      .addSelect('s.tokenHash')
+      .leftJoinAndSelect('s.user', 'user')
+      .where('s.id = :id', { id: payload.sid })
       .getOne();
 
-    if (!session || !session.user) {
+    if (
+      !session ||
+      !session.isActive ||
+      session.expiresAt < new Date() ||
+      session.tokenHash !== this.hashRefreshToken(refreshToken)
+    ) {
       throw new UnauthorizedException('Session invalide');
     }
 
-    const tokenHash = this.hashRefreshToken(refreshToken);
-
-    if (tokenHash !== session.tokenHash) {
-      throw new UnauthorizedException('Refresh token déjà utilisé');
-    }
-
-    const newAccessToken = this.generateAccessToken(session.user, session.id);
-
+    const accessToken = this.generateAccessToken(session.user, session.id);
     const newRefreshToken = this.generateRefreshToken(session.user, session.id);
 
-    const expiresIn = this.configService.getOrThrow<string>(
-      'JWT_REFRESH_EXPIRES_IN',
-    );
+    session.tokenHash = this.hashRefreshToken(newRefreshToken);
+    session.expiresAt = this.expiryOf(newRefreshToken);
+    session.lastActivityAt = new Date();
+    await this.sessionRepository.save(session);
 
-    const newTokenHash = this.hashRefreshToken(newRefreshToken);
+    return { accessToken, refreshToken: newRefreshToken };
+  }
 
-    const updateResult = await this.sessionRepository
-      .createQueryBuilder()
-      .update(Session)
-      .set({
-        tokenHash: newTokenHash,
-        expiresAt: new Date(Date.now() + this.parseDuration(expiresIn)),
-        lastActivityAt: new Date(),
-      })
-      .where('id = :id', { id: session.id })
-      .andWhere('tokenHash = :oldHash', { oldHash: tokenHash })
-      .andWhere('isActive = :active', { active: true })
-      .andWhere('expiresAt > :now', { now: new Date() })
-      .execute();
-
-    if (updateResult.affected !== 1) {
-      throw new UnauthorizedException('Refresh token déjà utilisé');
-    }
-
-    return {
-      accessToken: newAccessToken,
-      refreshToken: newRefreshToken,
-    };
+  async logout(sessionId: string) {
+    await this.sessionRepository.update({ id: sessionId }, { isActive: false });
+    return { message: 'Déconnexion réussie' };
   }
 
   async me(userId: string) {
@@ -220,105 +152,84 @@ export class AuthService {
     return user;
   }
 
-  async logout(sessionId: string) {
-    const result = await this.sessionRepository.update(
-      {
-        id: sessionId,
-        isActive: true,
-      },
-      {
-        isActive: false,
-        tokenHash: null as any,
-      },
-    );
-
-    if (result.affected !== 1) {
-      throw new UnauthorizedException('Session introuvable ou déjà inactive');
-    }
-
-    return {
-      message: 'Déconnexion effectuée avec succès',
-    };
-  }
-
   async changePassword(userId: string, dto: ChangePasswordDto) {
     const user = await this.userRepository.findOne({
       where: { id: userId },
-      select: {
-        id: true,
-        password: true,
-      },
+      select: { id: true, password: true },
     });
 
     if (!user) {
-      throw new UnauthorizedException('User not find !');
+      throw new UnauthorizedException('Utilisateur introuvable');
     }
 
-    const isValidPassword = await argon2.verify(
-      dto.currentPassword,
-      user.password,
-    );
-
-    if (!isValidPassword) {
-      throw new UnauthorizedException('This password is invalid');
+    // argon2.verify(hash, motDePasseEnClair)
+    const valid = await argon2.verify(user.password, dto.currentPassword);
+    if (!valid) {
+      throw new UnauthorizedException('Mot de passe actuel incorrect');
     }
 
-    const hashedPassword = await argon2.hash(dto.newPassword);
+    const hash = await argon2.hash(dto.newPassword, { type: argon2.argon2id });
+    await this.userRepository.update(userId, { password: hash });
 
-    await this.userRepository.update(userId, {
-      password: hashedPassword,
-    });
+    // Déconnecte tous les appareils
+    await this.sessionRepository
+      .createQueryBuilder()
+      .update(Session)
+      .set({ isActive: false })
+      .where('userId = :userId', { userId })
+      .execute();
 
-    await this.sessionRepository.update(
-      { user: { id: userId }, isActive: true },
-      { isActive: false },
+    return { message: 'Mot de passe modifié' };
+  }
+
+  private async openSession(user: User, meta?: SessionMeta) {
+    const sid = randomUUID(); // id connu avant l'insertion, pour le mettre dans les tokens
+
+    const accessToken = this.generateAccessToken(user, sid);
+    const refreshToken = this.generateRefreshToken(user, sid);
+
+    await this.sessionRepository.save(
+      this.sessionRepository.create({
+        id: sid,
+        tokenHash: this.hashRefreshToken(refreshToken),
+        ipAddress: meta?.ipAddress ?? null,
+        userAgent: meta?.userAgent ?? null,
+        expiresAt: this.expiryOf(refreshToken),
+        lastActivityAt: new Date(),
+        user,
+      }),
     );
 
-    return {
-      message: 'Password edited successfuly',
-    };
+    return { accessToken, refreshToken };
   }
 
-  private generatePayload(user: any, sessionId: string) {
-    return {
-      sub: user.id,
-      sid: sessionId,
-      jti: randomUUID,
-      email: user.email,
-      role: user.role,
-    };
+  // Date d'expiration lue dans le JWT lui-même
+  private expiryOf(token: string): Date {
+    const { exp } = this.jwtService.decode(token) as { exp: number };
+    return new Date(exp * 1000);
   }
 
-  private generateAccessToken(user: any, sessionId: string) {
-    const payload = this.generatePayload(user, sessionId);
-
-    return this.jwtService.sign(payload);
+  private generatePayload(user: User, sid: string) {
+    return { sub: user.id, email: user.email, role: user.role, sid };
   }
 
-  private generateRefreshToken(user: any, sessionId: string) {
-    const payload = this.generatePayload(user, sessionId);
+  private generateAccessToken(user: User, sid: string) {
+    return this.jwtService.sign(this.generatePayload(user, sid));
+  }
 
+  private generateRefreshToken(user: User, sid: string) {
     const secret = this.configService.getOrThrow<string>('JWT_REFRESH_SECRET');
     const expiresIn = this.configService.getOrThrow<string>(
       'JWT_REFRESH_EXPIRES_IN',
     ) as JwtSignOptions['expiresIn'];
 
-    return this.jwtService.sign(payload, { secret, expiresIn });
+    return this.jwtService.sign(this.generatePayload(user, sid), {
+      secret,
+      expiresIn,
+    });
   }
 
   private hashRefreshToken(refreshToken: string): string {
     return createHash('sha256').update(refreshToken).digest('hex');
-  }
-
-  private parseDuration(duration: string): number {
-    const value = Number.parseInt(duration);
-    const unit = duration.slice(-1);
-
-    if (unit === 's') return value * 1000;
-    if (unit === 'm') return value * 60 * 1000;
-    if (unit === 'm') return value * 60 * 60 * 1000;
-    if (unit === 'd') return value * 24 * 60 * 60 * 1000;
-
-    throw new Error('Durée de token invalide');
   }
 }

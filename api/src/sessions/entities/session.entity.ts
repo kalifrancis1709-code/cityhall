@@ -9,7 +9,7 @@ import {
 } from 'typeorm';
 
 import { User } from '../../users/entities/user.entity';
-import { Zone } from 'src/zone/entities/zone.entity';
+import { Zone } from '../../zone/entities/zone.entity';
 
 @Entity('sessions')
 @Index(['user', 'isActive'])
