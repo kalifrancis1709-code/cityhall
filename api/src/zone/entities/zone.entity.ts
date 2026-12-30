@@ -5,6 +5,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   OneToMany,
+  ManyToMany,
 } from 'typeorm';
 
 import { Post } from '../../posts/entities/post.entity';
@@ -50,6 +51,6 @@ export class Zone {
   sessions!: Session[];
 
   // Une zone peut contenir plusieurs utilisateurs
-  @OneToMany(() => User, (user) => user.zone)
+  @ManyToMany(() => User, (user) => user.zones)
   users!: User[];
 }

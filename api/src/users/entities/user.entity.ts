@@ -5,7 +5,8 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   OneToMany,
-  ManyToOne,
+  JoinTable,
+  ManyToMany,
 } from 'typeorm';
 
 import { Post } from '../../posts/entities/post.entity';
@@ -42,11 +43,19 @@ export class User {
   sessions!: Session[];
 
   // Relation avec Zone
-  @ManyToOne(() => Zone, (zone) => zone.users, {
-    nullable: true,
-    onDelete: 'SET NULL',
+  @ManyToMany(() => Zone, (zone) => zone.users)
+  @JoinTable({
+    name: 'utilisateur_zone',
+    joinColumn: {
+      name: 'utilisateur_id',
+      referencedColumnName: 'id',
+    },
+    inverseJoinColumn: {
+      name: 'zone_id',
+      referencedColumnName: 'id',
+    },
   })
-  zone!: Zone | null;
+  zones!: Zone[];
 
   // Relation avec Activity
   @OneToMany(() => Activity, (activity) => activity.user)

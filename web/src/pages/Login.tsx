@@ -15,7 +15,7 @@ export default function Login() {
     setLoading(true);
 
     try {
-      const res = await fetch("http://localhost:3000/auth/login", {
+      const res = await fetch("http://localhost:3000/api/auth/login", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -31,8 +31,11 @@ export default function Login() {
       if (!res.ok) {
         throw new Error(data.message || "Email ou mot de passe incorrect");
       }
+      if (!data.accessToken) {
+        throw new Error("Le serveur n'a pas retourné de token d'accès.");
+      }
 
-      // login(data.accessToken, data.user);
+      localStorage.setItem("token", data.accessToken);
 
       navigate("/");
     } catch (err: any) {

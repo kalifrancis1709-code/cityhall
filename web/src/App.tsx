@@ -12,6 +12,7 @@ import Contribuables from "./pages/Contribuables";
 import NouveauContribuable from "./pages/NouveauContribuable";
 import Login from "./pages/Login";
 import Utilisateurs from "./pages/Utilisateurs";
+import Quittance from "./pages/Quittance";
 
 export default function App() {
   return (
@@ -20,15 +21,16 @@ export default function App() {
       <Route path="/contribuables/nouveau" element={<NouveauContribuable />} />
       <Route path="/login" element={<Login />} />
       <Route path="/" element={<Dashboard />}>
-        <Route path="/tableau-de-bord" element={<TableauDeBord />} />
+        <Route index element={<TableauDeBord />} />
         <Route path="/utilisateur" element={<Utilisateurs />} />
         <Route path="/contribuables" element={<Contribuables />} />
-        <Route path="/encaisser" element={<Encaisser />} />
+        <Route path="/encaisser/:code" element={<Encaisser />} />
+        <Route path="/quittance" element={<Quittance />} />
         <Route path="/validations" element={<Validation />} />
         <Route path="/journal-audit" element={<JournalAudit />} />
         <Route path="/contribuables/:slug" element={<ContribuableFiches />} />
-        {/* le "?" rend :slug optionnel : /taxes (liste) et /taxes/droit-de-place (détail) */}
-        <Route path="/taxes/:slug?" element={<Taxes />} />
+        <Route path="taxes" element={<Taxes />} />
+        <Route path="/taxes/:id" element={<Taxes />} />
       </Route>
 
       {/* Connexion et inscription, avec leur navbar */}

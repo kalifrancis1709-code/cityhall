@@ -89,49 +89,6 @@ export class AuthService {
     };
   }
 
-  async refresh(refreshToken: string) {
-    let payload: { sub: string; sid: string };
-    try {
-      payload = await this.jwtService.verifyAsync(refreshToken, {
-        secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
-      });
-    } catch {
-      throw new UnauthorizedException('Session expirée');
-    }
-
-    // tokenHash est en select:false, il faut le demander explicitement
-    const session = await this.sessionRepository
-      .createQueryBuilder('s')
-      .addSelect('s.tokenHash')
-      .leftJoinAndSelect('s.user', 'user')
-      .where('s.id = :id', { id: payload.sid })
-      .getOne();
-
-    if (
-      !session ||
-      !session.isActive ||
-      session.expiresAt < new Date() ||
-      session.tokenHash !== this.hashRefreshToken(refreshToken)
-    ) {
-      throw new UnauthorizedException('Session invalide');
-    }
-
-    const accessToken = this.generateAccessToken(session.user, session.id);
-    const newRefreshToken = this.generateRefreshToken(session.user, session.id);
-
-    session.tokenHash = this.hashRefreshToken(newRefreshToken);
-    session.expiresAt = this.expiryOf(newRefreshToken);
-    session.lastActivityAt = new Date();
-    await this.sessionRepository.save(session);
-
-    return { accessToken, refreshToken: newRefreshToken };
-  }
-
-  async logout(sessionId: string) {
-    await this.sessionRepository.update({ id: sessionId }, { isActive: false });
-    return { message: 'Déconnexion réussie' };
-  }
-
   async me(userId: string) {
     const user = await this.userRepository.findOne({
       where: { id: userId },
@@ -150,6 +107,27 @@ export class AuthService {
     }
 
     return user;
+  }
+
+  async logout(sessionId: string) {
+    const result = await this.sessionRepository.update(
+      {
+        id: sessionId,
+        isActive: true,
+      },
+      {
+        isActive: false,
+        tokenHash: null as any,
+      },
+    );
+
+    if (result.affected !== 1) {
+      throw new UnauthorizedException('Session introuvable ou déjà inactive');
+    }
+
+    return {
+      message: 'Déconnexion effectuée avec succès',
+    };
   }
 
   async changePassword(userId: string, dto: ChangePasswordDto) {
