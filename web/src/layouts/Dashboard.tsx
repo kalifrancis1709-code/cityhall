@@ -69,7 +69,7 @@ export default function Dashboard() {
           </Link>
 
           <Link
-            to="/encaisser"
+            to="/encaisser/:code"
             className="rounded-lg focus:bg-brand focus:text-surface focus:font-semibold focus:outline-none"
           >
             <li className="px-3 py-2 rounded-lg hover:bg-brand hover:text-surface hover:font-semibold">

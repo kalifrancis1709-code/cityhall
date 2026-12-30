@@ -1,5 +1,6 @@
 import { useLocation, useNavigate } from "react-router";
 import { QRCodeSVG } from "qrcode.react";
+import { useState } from "react";
 
 type DonneesQuittance = {
   encaissement: {
@@ -7,37 +8,57 @@ type DonneesQuittance = {
     montant: number;
   };
   quittance: {
-    id: string;
     numero: string;
-    jetonVerification?: string;
+    jetonVerification: string;
   };
   contribuable: {
     nom: string;
     code: string;
-    adresse?: string;
   };
-  taxe: {
-    libelle: string;
+  creance: {
+    periode: string;
+    taxe: {
+      libelle: string;
+    };
   };
-  periode: string;
 };
 
 export default function Quittance() {
-  const navigate = useNavigate();
   const location = useLocation();
+  const navigate = useNavigate();
+
+  const [chargement, setChargement] = useState(false);
+  const [erreur, setErreur] = useState("");
 
   const donnees = location.state as DonneesQuittance | null;
 
+  if (!donnees?.quittance || !donnees?.encaissement) {
+    return (
+      <div className="min-h-screen bg-page p-5">
+        <p className="text-ink">Aucune quittance à afficher.</p>
+        <button
+          onClick={() => navigate("/contribuables")}
+          className="mt-4 rounded-lg bg-brand px-4 py-3 text-white"
+        >
+          Retour aux contribuables
+        </button>
+      </div>
+    );
+  }
+
+  const montant = donnees.encaissement.montant;
+
+  const adresseVerification = `${window.location.origin}/verifier/${donnees.quittance.jetonVerification}`;
+
   async function telechargerPDF() {
-    if (!donnees?.quittance?.numero) return;
+    setErreur("");
+    setChargement(true);
 
     try {
       const token = localStorage.getItem("token");
 
       const reponse = await fetch(
-        `http://localhost:3000/api/quittances/${encodeURIComponent(
-          donnees.quittance.numero,
-        )}/pdf`,
+        `http://localhost:3000/api/quittances/${donnees.quittance.numero}/pdf`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -59,139 +80,90 @@ export default function Quittance() {
 
       window.URL.revokeObjectURL(url);
     } catch (error) {
-      alert(
+      setErreur(
         error instanceof Error ? error.message : "Une erreur est survenue.",
       );
+    } finally {
+      setChargement(false);
     }
   }
 
-  if (!donnees) {
-    return (
-      <div className="mx-auto max-w-xl p-5">
-        <div className="rounded-xl border border-border bg-surface p-5">
-          <h1 className="text-xl font-bold text-ink">Quittance indisponible</h1>
-          <p className="mt-2 text-sm text-secondary">
-            Aucune information de paiement n'a été transmise.
-          </p>
-          <button
-            onClick={() => navigate("/encaisser")}
-            className="mt-4 h-12 w-full rounded-lg bg-brand font-semibold text-white"
-          >
-            Retour aux encaissements
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="mx-auto w-full max-w-xl space-y-5 p-3 sm:p-5">
-      <header className="rounded-xl bg-brand p-5 text-center text-white shadow-sm">
-        <h1 className="text-2xl font-bold">Quittance émise</h1>
-        <p className="mt-1 text-sm text-white/80">
-          Paiement enregistré avec succès
-        </p>
-      </header>
+    <div className="min-h-screen bg-page px-3 py-5 sm:px-6">
+      <div className="mx-auto max-w-lg overflow-hidden rounded-2xl bg-surface shadow-sm">
+        <header className="bg-brand px-5 py-4 text-white">
+          <h1 className="text-xl font-bold">Quittance émise</h1>
+          <p className="mt-1 text-sm">Remettez-la au contribuable</p>
+        </header>
 
-      <div className="rounded-xl border border-border bg-surface p-4 shadow-sm sm:p-6">
-        <div className="border-b border-dashed border-border pb-4 text-center">
-          <h2 className="text-xl font-bold text-ink">MAIRIE DE [COMMUNE]</h2>
-          <p className="mt-1 text-sm text-secondary">Recette municipale</p>
-        </div>
+        <div className="p-4 sm:p-5">
+          <div className="border border-dashed border-border p-4 text-center">
+            <p className="font-semibold text-ink">MAIRIE DE [COMMUNE]</p>
+            <p className="text-sm text-secondary">Recette municipale</p>
 
-        <div className="space-y-2 border-b border-dashed border-border py-4 text-center">
-          <p className="text-sm text-secondary">Numéro de quittance</p>
-          <h3 className="text-xl font-bold text-brand">
-            {donnees.quittance.numero}
-          </h3>
-          <p className="text-sm text-secondary">
-            {new Date().toLocaleString("fr-FR")}
-          </p>
-        </div>
+            <div className="my-4 border-y border-dashed border-border py-3">
+              <h2 className="text-xl font-bold text-ink">
+                N° {donnees.quittance.numero}
+              </h2>
+              <p className="mt-1 text-sm text-secondary">
+                {new Date().toLocaleString("fr-FR")}
+              </p>
+            </div>
 
-        <div className="space-y-3 border-b border-dashed border-border py-4 text-sm">
-          <div className="flex justify-between gap-3">
-            <span className="text-secondary">Contribuable</span>
-            <span className="text-right font-medium text-ink">
-              {donnees.contribuable.nom}
-            </span>
+            <div className="space-y-2 text-left text-sm text-ink">
+              <p>
+                <strong>Contribuable :</strong> {donnees.contribuable.nom}
+              </p>
+              <p>
+                <strong>Code :</strong> {donnees.contribuable.code}
+              </p>
+              <p>
+                <strong>Taxe :</strong> {donnees.creance.taxe.libelle}
+              </p>
+              <p>
+                <strong>Période :</strong> {donnees.creance.periode}
+              </p>
+            </div>
+
+            <div className="my-5 border-y border-dashed border-border py-4">
+              <p className="text-2xl font-bold text-ink">
+                {montant.toLocaleString("fr-FR")} FCFA
+              </p>
+            </div>
+
+            <div className="flex flex-col items-center gap-3">
+              <QRCodeSVG value={adresseVerification} size={150} />
+              <p className="max-w-xs text-sm text-secondary">
+                Vérifiez cette quittance en scannant le code.
+              </p>
+            </div>
           </div>
 
-          <div className="flex justify-between gap-3">
-            <span className="text-secondary">Adresse</span>
-            <span className="text-right font-medium text-ink">
-              {donnees.contribuable.adresse || "Non renseignée"}
-            </span>
-          </div>
-
-          <div className="flex justify-between gap-3">
-            <span className="text-secondary">Code</span>
-            <span className="text-right font-medium text-ink">
-              {donnees.contribuable.code}
-            </span>
-          </div>
-
-          <div className="flex justify-between gap-3">
-            <span className="text-secondary">Taxe</span>
-            <span className="text-right font-medium text-ink">
-              {donnees.taxe.libelle}
-            </span>
-          </div>
-
-          <div className="flex justify-between gap-3">
-            <span className="text-secondary">Période</span>
-            <span className="text-right font-medium text-ink">
-              {donnees.periode}
-            </span>
-          </div>
-        </div>
-
-        <div className="space-y-2 border-b border-dashed border-border py-4">
-          <p className="text-sm text-secondary">Montant payé</p>
-          <p className="text-3xl font-bold text-brand">
-            {donnees.encaissement.montant.toLocaleString("fr-FR")} FCFA
-          </p>
-        </div>
-
-        <div className="flex flex-col items-center gap-3 py-5">
-          {donnees.quittance.jetonVerification ? (
-            <QRCodeSVG
-              value={donnees.quittance.jetonVerification}
-              size={150}
-              level="M"
-            />
-          ) : (
-            <p className="text-center text-xs text-secondary">
-              Le jeton de vérification n'est pas disponible dans la réponse.
+          {erreur && (
+            <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              {erreur}
             </p>
           )}
 
-          <p className="text-center text-xs text-secondary">
-            Code de vérification de la quittance.
-          </p>
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+            <button
+              type="button"
+              onClick={telechargerPDF}
+              disabled={chargement}
+              className="min-h-12 flex-1 rounded-lg border border-border px-4 py-3 font-semibold text-ink disabled:opacity-50"
+            >
+              {chargement ? "Téléchargement..." : "Partager (PDF)"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate("/contribuables")}
+              className="min-h-12 flex-1 rounded-lg bg-brand px-4 py-3 font-semibold text-white"
+            >
+              Nouvel encaissement
+            </button>
+          </div>
         </div>
-
-        <p className="border-t border-dashed border-border pt-4 text-center text-xs text-secondary">
-          Merci pour votre paiement.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <button
-          type="button"
-          onClick={telechargerPDF}
-          className="h-12 rounded-lg border border-border bg-surface px-4 font-semibold text-ink shadow-sm hover:bg-page"
-        >
-          Télécharger le PDF
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate("/encaisser")}
-          className="h-12 rounded-lg bg-brand px-4 font-semibold text-white shadow-sm hover:opacity-90"
-        >
-          Nouvel encaissement
-        </button>
       </div>
     </div>
   );

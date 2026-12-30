@@ -12,6 +12,7 @@ import Contribuables from "./pages/Contribuables";
 import NouveauContribuable from "./pages/NouveauContribuable";
 import Login from "./pages/Login";
 import Utilisateurs from "./pages/Utilisateurs";
+import Quittance from "./pages/Quittance";
 
 export default function App() {
   return (
@@ -23,7 +24,8 @@ export default function App() {
         <Route index element={<TableauDeBord />} />
         <Route path="/utilisateur" element={<Utilisateurs />} />
         <Route path="/contribuables" element={<Contribuables />} />
-        <Route path="/encaisser" element={<Encaisser />} />
+        <Route path="/encaisser/:code" element={<Encaisser />} />
+        <Route path="/quittance" element={<Quittance />} />
         <Route path="/validations" element={<Validation />} />
         <Route path="/journal-audit" element={<JournalAudit />} />
         <Route path="/contribuables/:slug" element={<ContribuableFiches />} />
