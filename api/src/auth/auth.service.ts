@@ -19,6 +19,9 @@ type SessionMeta = { ipAddress?: string; userAgent?: string };
 
 @Injectable()
 export class AuthService {
+  refresh(refreshToken: string) {
+    throw new Error('Method not implemented.');
+  }
   constructor(
     @InjectRepository(User)
     private userRepository: Repository<User>,

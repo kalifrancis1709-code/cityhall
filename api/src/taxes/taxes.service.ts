@@ -170,7 +170,11 @@ export class TaxesService {
     await this.findOne(taxeId);
 
     const activite = await this.activityRepository.findOneBy({
+<<<<<<< HEAD
       id: activiteId,
+=======
+      id: String(activiteId),
+>>>>>>> 8c8eaac (update)
     });
 
     if (!activite) {
